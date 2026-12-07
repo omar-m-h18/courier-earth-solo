@@ -1600,9 +1600,9 @@ function pointInRing(px, py, ring) {
   if (px < ring.minX || px > ring.maxX || py < ring.minY || py > ring.maxY) return false;
   const pts = ring.points;
   let inside = false;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const xi = pts[i][0], yi = pts[i][1];
-    const xj = pts[j][0], yj = pts[j][1];
+  for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) {
+    const xi = pts[i], yi = pts[i + 1];
+    const xj = pts[j], yj = pts[j + 1];
     const intersect = ((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / ((yj - yi) || 1e-9) + xi);
     if (intersect) inside = !inside;
   }
@@ -2788,8 +2788,8 @@ class Renderer3D {
 
     // Globe + Atmosphere
     this._texCanvas = document.createElement('canvas');
-    this._texCanvas.width = 2048;
-    this._texCanvas.height = 1024;
+    this._texCanvas.width = 4096;
+    this._texCanvas.height = 2048;
     this._globeTex = new THREE.CanvasTexture(this._texCanvas);
     this._globeTex.anisotropy = 4;
     this.globeMesh = new THREE.Mesh(
@@ -2905,8 +2905,8 @@ class Renderer3D {
         const pts = ring.points;
         if (!pts.length) continue;
         let prevPx = 0;
-        for (let i = 0; i < pts.length; i++) {
-          const { lon, lat } = worldToLonLat(pts[i][0], pts[i][1]);
+        for (let i = 0; i < pts.length; i += 2) {
+          const { lon, lat } = worldToLonLat(pts[i], pts[i + 1]);
           const px = ((lon + 180) / 360) * W;
           const py = ((90 - lat) / 180) * H;
           if (i === 0 || Math.abs(px - prevPx) > W * 0.5) ctx.moveTo(px, py);
@@ -2921,8 +2921,26 @@ class Renderer3D {
       drawRings(land.rings);
       ctx.fillStyle = PALETTE.LAND_FILL;
       ctx.fill('evenodd');
+
+      // Latitudinal tropic & polar tint bands, clipped to land.
+      ctx.save();
+      ctx.clip('evenodd');
+      ctx.globalAlpha = 0.45;
+      const yTropicTop = ((90 - 23.44) / 180) * H;
+      const yTropicBot = ((90 + 23.44) / 180) * H;
+      const yPolarTop = ((90 - 60) / 180) * H;
+      const yPolarBot = ((90 + 60) / 180) * H;
+      ctx.fillStyle = PALETTE.LAND_TROPIC;
+      ctx.fillRect(0, yTropicTop, W, yTropicBot - yTropicTop);
+      ctx.fillStyle = PALETTE.LAND_POLAR;
+      ctx.fillRect(0, 0, W, yPolarTop);
+      ctx.fillRect(0, yPolarBot, W, H - yPolarBot);
+      ctx.globalAlpha = 1;
+      ctx.restore();
+
+      drawRings(land.rings);
       ctx.strokeStyle = PALETTE.COASTLINE;
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 1.6;
       ctx.stroke();
     }
 
