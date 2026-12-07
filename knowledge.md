@@ -105,3 +105,5 @@ pushing `main` deploys `index.html`, `styles.css`, `src/` and `data/` through
 2. `docs/design.md` for visuals.
 3. `docs/contracts.md` for interfaces — partly stale; code wins.
 4. `AGENTS.md` for commands, architecture traps and workflow rules.
+5. `docs/technical-report.md` for how the systems fit together; the build
+   publishes it as `TECHNICAL-REPORT.md` in the distribution repo.

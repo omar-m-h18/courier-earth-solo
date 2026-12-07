@@ -21,6 +21,10 @@ repository root, then enable Settings → Pages → Source: Deploy from a branch
 - Map data (country borders, land outlines, and cities) embedded as
   `window.__GEO_DATA__`, so the game never makes a network request.
 
+## Technical report
+
+`TECHNICAL-REPORT.md` explains the architecture, the offline build and the verification behind this artifact.
+
 ## Credits
 
 Map geometry is derived from **world-atlas / Natural Earth** (Natural Earth
