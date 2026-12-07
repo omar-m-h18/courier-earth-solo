@@ -1573,9 +1573,9 @@ function pointInRing(px, py, ring) {
   if (px < ring.minX || px > ring.maxX || py < ring.minY || py > ring.maxY) return false;
   const pts = ring.points;
   let inside = false;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const xi = pts[i][0], yi = pts[i][1];
-    const xj = pts[j][0], yj = pts[j][1];
+  for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) {
+    const xi = pts[i], yi = pts[i + 1];
+    const xj = pts[j], yj = pts[j + 1];
     const intersect = ((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / ((yj - yi) || 1e-9) + xi);
     if (intersect) inside = !inside;
   }
