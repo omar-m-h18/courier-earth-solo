@@ -1000,7 +1000,7 @@ const KMH_PER_PXPS = 26;
 
 const TANK_BASE = 80; // fuel units
 const TANK_PER_TIER = 25;
-const BURN_PER_KM = 1 / 175; // units burned per km at cruise
+const BURN_PER_KM = 1 / 280; // units burned per km at cruise
 const ENGINE_TIER_FACTOR = 0.12; // -12% burn per tier
 
 const SPEED_MIN_KMH = 120;
@@ -1363,7 +1363,7 @@ function newGame(modeId = 'classic') {
     worldSeed: Math.floor(Math.random() * 1e9),
     hull: 100,
     flares: 3,
-    fuel: modeId === 'warzone' ? Math.round(TANK_BASE * 0.7) : TANK_BASE,
+    fuel: modeId === 'warzone' ? Math.round(TANK_BASE * 0.85) : TANK_BASE,
     settings: {
       reducedMotion: typeof window !== 'undefined'
         ? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
@@ -1386,7 +1386,7 @@ function parseSave(raw) {
     if (!Number.isFinite(data.worldSeed)) data.worldSeed = 424242;
     if (!Number.isFinite(data.hull)) data.hull = 100;
     if (!Number.isFinite(data.flares)) data.flares = 3;
-    if (!Number.isFinite(data.fuel)) data.fuel = data.modeId === 'warzone' ? Math.round(TANK_BASE * 0.7) : TANK_BASE;
+    if (!Number.isFinite(data.fuel)) data.fuel = data.modeId === 'warzone' ? Math.round(TANK_BASE * 0.85) : TANK_BASE;
 
     const c = data.contract;
     if (!(c && typeof c === 'object'
@@ -1511,7 +1511,7 @@ function makeContract(fromCity, toCity, rng = Math.random) {
  */
 function makeBoard(fromCity, cities, state, rng = Math.random) {
   const range = fuelRangeKm(state);
-  const maxKm = range * 0.8;
+  const maxKm = Math.min(range * 0.65, 6500);
   const minKm = Math.min(250, maxKm * 0.15);
 
   const candidates = [];
@@ -1891,7 +1891,7 @@ class Plane {
     const distanceKm = this.speed * dt * KM_PER_WORLD_PX;
     const speedRatio = clamp(this.speed / (maxPx || 1), 0, 1.5);
     const engineFactor = 1 - (upgrades?.engine ?? 0) * ENGINE_TIER_FACTOR;
-    const burn = distanceKm * BURN_PER_KM * Math.pow(Math.max(0.001, speedRatio), 1.6) * engineFactor;
+    const burn = distanceKm * BURN_PER_KM * Math.pow(Math.max(0.001, speedRatio), 1.2) * engineFactor;
     this.fuel = Math.max(0, this.fuel - burn);
     this.speed = this.fuel <= 0 ? damp(this.speed, 0, 1.5, dt) : this.speed;
   }
@@ -3925,7 +3925,7 @@ function headingTo(from, to) {
 function startAt(city, preserveFuel = false) {
   const initialFuel = preserveFuel && state?.modeId === 'warzone'
     ? (state.fuel ?? plane.fuel)
-    : (state?.modeId === 'warzone' ? (state.fuel ?? Math.round(fuelTank(state) * 0.7)) : fuelTank(state));
+    : (state?.modeId === 'warzone' ? (state.fuel ?? Math.round(fuelTank(state) * 0.85)) : fuelTank(state));
   plane.resetAt(city, initialFuel);
   plane.heading = 0;
   camera.snapTo(city.x, city.y);
