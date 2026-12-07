@@ -496,9 +496,9 @@ html, body {
   .hud-hint { display: none; }
 }
 
-/* Narrow touch screens fly without transient toasts: they cover the aircraft. */
 @media (pointer: coarse) and (max-width: 760px) {
-  .hud-toasts { display: none; }
+  .hud-toasts { top: calc(46px + env(safe-area-inset-top, 0px)); }
+  .toast { padding: 4px 10px; font-size: 11px; }
 }
 
 /* Portrait phones: pin the contract under the top panels so the aircraft
@@ -703,7 +703,7 @@ html, body {
 }
 .tutorial.is-flight { top: auto; bottom: calc(46px + env(safe-area-inset-bottom, 0px)); }
 @media (pointer: coarse) and (max-width: 760px) {
-  .tutorial.is-flight { bottom: calc(188px + env(safe-area-inset-bottom, 0px)); }
+  .tutorial.is-flight { bottom: calc(242px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (pointer: coarse) and (max-height: 520px) {
   .tutorial.is-flight { bottom: calc(140px + env(safe-area-inset-bottom, 0px)); }
@@ -1305,7 +1305,19 @@ function bakeMinimap(land) {
 
 const KEY = 'courier-earth:v1';
 const WARZONE_KEY = 'courier-earth:warzone:v1';
+const SETTINGS_KEY = 'courier-earth:settings';
 const WARZONE_MODE_NAME = 'WARZONE COURIER';
+
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+
+function saveSettings(settings) {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* ignore */ }
+}
 
 function storageKeyFor(modeId = 'classic') {
   return modeId === 'warzone' ? WARZONE_KEY : KEY;
@@ -1735,7 +1747,9 @@ function makeWarzoneBoard(fromCity, cities, state, countries, politics, rng = Ma
   return baseOffers.map((o, idx) => {
     const dest = (idx === 2 && longCandidate) ? longCandidate : (cities.find((c) => c.id === o.toId) ?? cities[0]);
     const c = makeWarzoneContract(fromCity, dest, countries, politics, rng);
-    c.stopoverRequired = c.distanceKm > range * 0.95;
+    const curBurn = BURN_PER_KM * (1 - upgradeLevel(state, 'engine') * ENGINE_TIER_FACTOR);
+    const curRange = (state.fuel ?? fuelTank(state)) / curBurn;
+    c.stopoverRequired = c.distanceKm > curRange * 0.92;
     // Guarantee at least one legal option on the board.
     if (idx === 0 && c.cargo.legality === 'CONTRABAND') {
       c.cargo.legality = 'LEGAL';
@@ -2355,7 +2369,7 @@ class Renderer {
     this._drawGraticule(camera, style);
     this._drawRoute(camera, frame);
     if (cities) this._drawCities(camera, frame, style);
-    if (frame.threats) this._drawThreats(camera, frame.threats, time, frame.reducedMotion);
+    if (frame.threats) this._drawThreats(camera, frame.threats, time, frame.reducedMotion, frame.lowAlt);
     if (frame.showPlane !== false) this._drawPlane(camera, plane, frame);
     if (particles?.length) this._drawParticles(particles);
     this._drawVignette();
@@ -2520,10 +2534,23 @@ class Renderer {
       labels++;
     }
 
-    // Destination diamond + pulse.
+    // Destination diamond + pulse + landing radius ring on approach.
     if (destCity) {
       const p = camera.worldToScreen(destCity.x, destCity.y);
       if (p.x > -40 && p.x < this.vw + 40 && p.y > -40 && p.y < this.vh + 40) {
+        if (plane && plane.distanceKmTo(destCity.x, destCity.y) < 220) {
+          const landR = (LANDING_RADIUS_KM / KM_PER_WORLD_PX) * camera.scale;
+          ctx.save();
+          ctx.strokeStyle = PALETTE.SUCCESS;
+          ctx.globalAlpha = 0.55;
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, landR, 0, TAU);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
         const r = style.destR;
         const pulse = reducedMotion ? 0.7 : 0.9 - 0.4 * (0.5 + 0.5 * Math.sin((time / 1600) * TAU));
         ctx.save();
@@ -2545,14 +2572,15 @@ class Renderer {
     void plane;
   }
 
-  _drawThreats(camera, threats, time, reducedMotion) {
+  _drawThreats(camera, threats, time, reducedMotion, lowAlt = false) {
     const ctx = this.ctx;
     const k = camera.scale;
     const pulse = reducedMotion ? 0.65 : 0.45 + 0.35 * Math.sin((time / 700) * TAU);
 
     for (const sam of threats.sams) {
       const p = camera.worldToScreen(sam.x, sam.y);
-      const rPx = (sam.rangeKm / KM_PER_WORLD_PX) * k;
+      const effKm = lowAlt ? sam.rangeKm * 0.65 : sam.rangeKm;
+      const rPx = (effKm / KM_PER_WORLD_PX) * k;
       if (p.x + rPx < -40 || p.x - rPx > this.vw + 40 || p.y + rPx < -40 || p.y - rPx > this.vh + 40) continue;
 
       ctx.save();
@@ -2771,7 +2799,8 @@ class HUD {
 
     this.altTile = el('div', 'hud-tile');
     this.altValue = el('span', 'hud-tile__value', '0');
-    this.altTile.append(el('span', 'hud-label', 'ALT M'), this.altValue);
+    this.altSub = el('span', 'hud-tile__sub', '');
+    this.altTile.append(el('span', 'hud-label', 'ALT M'), this.altValue, this.altSub);
 
     this.hullTile = el('div', 'hud-tile');
     this.hullValue = el('span', 'hud-tile__value', '100%');
@@ -2834,6 +2863,7 @@ class HUD {
     this.altValue.textContent = Math.round(plane.altitude).toLocaleString('en-US');
 
     const isWarzone = state.modeId === 'warzone';
+    this.altSub.textContent = isWarzone && plane.altitude < 2500 ? 'STEALTH' : '';
     this.hullTile.hidden = !isWarzone;
     this.airspacePill.hidden = !isWarzone;
     if (isWarzone) {
@@ -2856,10 +2886,10 @@ class HUD {
       } else {
         this.threatBanner.hidden = true;
       }
-      this.hint.textContent = 'W/S throttle · A/D turn · F flare · SPACE brake · E menu';
+      this.hint.textContent = 'W/S throttle · A/D turn · SHIFT boost · F flare · SPACE brake · E menu';
     } else {
       this.threatBanner.hidden = true;
-      this.hint.textContent = 'W/S throttle · A/D turn · SPACE brake · E deliver';
+      this.hint.textContent = 'W/S throttle · A/D turn · SHIFT boost · SPACE brake · E deliver';
     }
 
     const deg = ((plane.heading * 180) / Math.PI + 360) % 360;
@@ -2901,8 +2931,9 @@ class HUD {
       const brgDeg = Math.round(((brgRad * 180) / Math.PI + 360) % 360);
       const turnDiff = angleDelta(plane.heading, brgRad);
       const turnCue = Math.abs(turnDiff) < 0.14 ? '▲' : turnDiff > 0 ? '▶' : '◀';
+      const approachHint = remaining < 160 ? ' · HOLD SPACE (≤120 km/h, ≤600 m)' : '';
       this.contractMeta.textContent =
-        `${remaining.toLocaleString('en-US', { maximumFractionDigits: 0 })} km · BRG ${String(brgDeg).padStart(3, '0')}° ${turnCue} · ${contract.cargo.weight} kg${legText}`;
+        `${remaining.toLocaleString('en-US', { maximumFractionDigits: 0 })} km · BRG ${String(brgDeg).padStart(3, '0')}° ${turnCue} · ${contract.cargo.weight} kg${legText}${approachHint}`;
       this.contractFill.style.width =
         `${(1 - clamp(remaining / contract.distanceKm, 0, 1)) * 100}%`;
     } else {
@@ -3131,8 +3162,8 @@ class Screens {
       const main = h('div', 'offer__main');
       const destPol = isWarzone && politics ? politics.byCity.get(offer.toId) : null;
       const metaExtra = isWarzone && destPol
-        ? ` · Dest fuel $${destPol.fuelPrice.toFixed(2)}/u · Tax $${destPol.landingTax}`
-        : '';
+        ? ` · Bonus ${offer.deadlineSec}s · Dest fuel $${destPol.fuelPrice.toFixed(2)}/u · Tax $${destPol.landingTax}`
+        : ` · Bonus ${offer.deadlineSec}s`;
       const destTitle = h('div', 'offer__dest', dest ? dest.name : offer.toId);
       if (isWarzone && offer.cargo.legality) {
         const leg = offer.cargo.legality;
@@ -3143,6 +3174,9 @@ class Screens {
       }
       if (isWarzone && offer.stopoverRequired) {
         destTitle.append(' ', h('span', 'chip chip--restricted', 'STOPOVER REQ'));
+      }
+      if (isWarzone && destPol && destPol.landingTax > offer.payout * 0.4) {
+        destTitle.append(' ', h('span', 'chip chip--restricted', 'HIGH TAX'));
       }
       main.append(
         destTitle,
@@ -3177,7 +3211,8 @@ class Screens {
     if (onShop) left.append(button('HANGAR', 'btn--ghost', onShop));
     if (isWarzone && onRefuel) left.append(button('REFUEL', 'btn--ghost', onRefuel));
     footer.append(left, accept);
-    const curFuelKm = Math.round((plane?.fuel ?? state.fuel ?? 0) / BURN_PER_KM);
+    const curBurn = BURN_PER_KM * (1 - upgradeLevel(state, 'engine') * ENGINE_TIER_FACTOR);
+    const curFuelKm = Math.round((plane?.fuel ?? state.fuel ?? 0) / curBurn);
     panel.append(
       list,
       h('p', 'screen__hint', isWarzone
@@ -3313,6 +3348,9 @@ class Screens {
     refuelRow.append(b25, bFull, bRep);
 
     const actions = h('div', 'screen__actions');
+    if (plane.fuel < 5 && state.money < pol.fuelPrice * 5) {
+      actions.append(button('EMERGENCY FUEL (+15u FREE)', 'btn--primary', () => onBuyFuel(15, 0)));
+    }
     if (state.flares < maxFlares) {
       const bFlare = button(`FLARES +${maxFlares - state.flares} ($${flareCost})`, 'btn--ghost', () => onResupply(flareCost));
       if (state.money < flareCost) bFlare.disabled = true;
@@ -3510,15 +3548,19 @@ function renderTutorial() {
   const totalSteps = isWarzone ? 6 : 5;
   const steps = isWarzone ? {
     1: 'PICK A CONTRACT — Click any offer (or press 1/2/3). Watch LEGAL/CONTRABAND & fuel prices.',
-    2: 'TAKEOFF & STEER — Hold W (or ▲) to climb & accelerate. Steer A/D toward BRG.',
-    3: 'SCOUT THE MAP — Press M (or tap MAP) to zoom out and spot red Warzones & High-Tax nations.',
-    4: 'FLARES & STEALTH — Fly under 2,500 m to shrink SAM radar. Press F (or FLARE) to test a decoy!',
+    2: 'TAKEOFF & STEER — Hold W (or ▲) to climb & steer A/D toward BRG.',
+    3: mapOverview
+      ? 'SCOUT THE MAP — Spot red Warzones & High-Tax nations, then press M (or ZOOM) to zoom back in.'
+      : 'SCOUT THE MAP — Press M (or tap MAP) to zoom out and spot red Warzones & High-Tax nations.',
+    4: 'FLARES & STEALTH — Fly under 2,500 m for STEALTH. Press F (or FLARE) to test a decoy!',
     5: 'APPROACH & LAND — Near your target, hold SPACE (or BRAKE) to drop under 120 km/h & 600 m.',
     6: 'CLEARED! — Compare fuel prices at Stopovers and upgrade in the Hangar. Safe skies!',
   } : {
     1: 'PICK A CONTRACT — Click any offer (or press 1/2/3). Distance & weight set your payout.',
-    2: 'TAKEOFF & STEER — Hold W (or ▲) to climb & accelerate. Steer A/D toward BRG.',
-    3: 'SCOUT THE MAP — Press M (or tap MAP) to zoom out and see your full route.',
+    2: 'TAKEOFF & STEER — Hold W (or ▲) to climb & steer A/D toward BRG.',
+    3: mapOverview
+      ? 'SCOUT THE MAP — See your full route, then press M (or ZOOM) to zoom back in.'
+      : 'SCOUT THE MAP — Press M (or tap MAP) to zoom out and see your full route.',
     4: 'APPROACH & LAND — Near your target, hold SPACE (or BRAKE) to drop under 120 km/h & 600 m.',
     5: 'CLEARED! — Fuel resets for free in Classic! Spend earnings in the Hangar to upgrade.',
   };
@@ -3539,7 +3581,7 @@ function updateTutorial(dt) {
   if (mode !== lastTutorialMode) renderTutorial();
   if (tutorialStep === 2 && mode === 'flight' && plane.kmh >= 180) {
     tutorialTimer += dt;
-    if (tutorialTimer >= 0.9) setTutorialStep(3);
+    if (tutorialTimer >= 2.5) setTutorialStep(3);
   } else if (tutorialStep === 6) {
     tutorialTimer += dt;
     if (tutorialTimer >= 4.5) markTutorialDone();
@@ -3550,6 +3592,11 @@ function updateTutorial(dt) {
 
 function openTitle() {
   mode = 'title';
+  if (!state) {
+    state = newGame('classic');
+    const savedSettings = loadSettings();
+    if (savedSettings) state.settings = { ...state.settings, ...savedSettings };
+  }
   applySettings();
   renderTutorial();
   contract = null;
@@ -3588,11 +3635,13 @@ function openTitle() {
       e?.preventDefault?.();
       if (!state) state = newGame('classic');
       state.settings.reducedMotion = !state.settings.reducedMotion;
+      saveSettings(state.settings);
       openTitle();
     },
     onToggleMute: () => {
       if (!state) state = newGame('classic');
       state.settings.muted = !state.settings.muted;
+      saveSettings(state.settings);
       audio.setMuted(state.settings.muted);
       openTitle();
     },
@@ -3820,11 +3869,17 @@ function checkLanding() {
   if (landedAt) return;
   if (plane.kmh > maxLandKmh || plane.altitude > maxLandAlt) return;
 
+  const radius = LANDING_RADIUS_KM * (1 + gear * 0.35);
+  if (destCity && plane.distanceKmTo(destCity.x, destCity.y) < radius) {
+    onLanded(destCity);
+    return;
+  }
+
   let nearest = null;
   let best = Infinity;
   for (const city of data.cities) {
     const d = plane.distanceKmTo(city.x, city.y);
-    if (d < LANDING_RADIUS_KM * (1 + gear * 0.35) && d < best) { best = d; nearest = city; }
+    if (d < radius && d < best) { best = d; nearest = city; }
   }
   if (nearest) onLanded(nearest);
 }
@@ -4012,7 +4067,12 @@ function failFlight(reason) {
       state.money = Math.max(0, state.money - RETRY_COST);
       state.hull = 100;
       state.flares = maxFlaresFor(state);
-      plane.resetAt(originCity ?? currentCity, fuelTank(state));
+      taxedCountriesThisFlight.clear();
+      const retryFuel = state.modeId === 'warzone'
+        ? Math.max(20, Math.round(fuelTank(state) * 0.5))
+        : fuelTank(state);
+      state.fuel = retryFuel;
+      plane.resetAt(originCity ?? currentCity, retryFuel);
       plane.heading = destCity ? headingTo(originCity ?? currentCity, destCity) : 0;
       camera.snapTo(plane.x, plane.y);
       mode = 'flight';
@@ -4028,7 +4088,11 @@ function failFlight(reason) {
       state.contract = null;
       state.hull = 100;
       state.flares = maxFlaresFor(state);
-      startAt(hub);
+      taxedCountriesThisFlight.clear();
+      if (state.modeId === 'warzone' && (state.fuel ?? 0) < 15) {
+        state.fuel = Math.max(15, Math.round(fuelTank(state) * 0.5));
+      }
+      startAt(hub, true);
       saveGame(state);
       openBriefing(hub);
     },
@@ -4190,7 +4254,10 @@ function toggleMapOverview() {
   mapOverview = !mapOverview;
   camera.setZoom(mapOverview ? ZOOM_WORLD : ZOOM_DEFAULT);
   if (hud?.mapButton) hud.mapButton.textContent = mapOverview ? 'ZOOM' : 'MAP';
-  if (tutorialStep === 3) setTutorialStep(state?.modeId === 'warzone' ? 4 : 5);
+  if (tutorialStep === 3) {
+    if (mapOverview) renderTutorial();
+    else setTutorialStep(state?.modeId === 'warzone' ? 4 : 5);
+  }
 }
 
 function updateFlight(dt) {
@@ -4287,6 +4354,7 @@ function render() {
     politics,
     threats,
     samLockRatio,
+    lowAlt: plane.altitude < 2500,
     particles,
     time: performance.now(),
     reducedMotion: state?.settings.reducedMotion ?? false,
