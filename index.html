@@ -1685,7 +1685,7 @@ function spawnWarzoneThreats(countries, politics, seed) {
         sams.push({
           x: wx, y: ry,
           countryName: c.name,
-          rangeKm: 280,
+          rangeKm: 340,
           lockTimer: 0,
           cooldown: 0,
         });
@@ -4461,7 +4461,7 @@ function updateAirspaceAndThreats(dt) {
   let alert = '';
   let maxLock = 0;
   const lowAlt = plane.altitude < 2500;
-  const lockThreshold = 2.5 + (state.upgrades.chaff ?? 0) * 0.6;
+  const lockThreshold = 1.6 + (state.upgrades.chaff ?? 0) * 0.6;
 
   // SAM launchers
   for (const sam of threats.sams) {
@@ -4474,12 +4474,12 @@ function updateAirspaceAndThreats(dt) {
       alert = 'SAM RADAR LOCK — DEPLOY FLARES [F]';
       if (sam.lockTimer >= lockThreshold) {
         sam.lockTimer = 0;
-        sam.cooldown = 8;
+        sam.cooldown = 7;
         threats.missiles.push({
           x: sam.x, y: sam.y,
           heading: headingTo(sam, plane),
-          speed: 74,
-          life: 6.0,
+          speed: 42,
+          life: 6.5,
         });
         audio.blip('fail');
         hud.toast('SAM LAUNCHED!', 'warn');
@@ -4512,19 +4512,32 @@ function updateAirspaceAndThreats(dt) {
     }
   }
 
-  // Interceptors
+  // Interceptors: scramble when near (<=550 km), chase up to 750 km, and fire missiles <=150 km.
   for (const jet of threats.interceptors) {
     if (jet.cooldown > 0) jet.cooldown = Math.max(0, jet.cooldown - dt);
+    if (jet.fireCooldown > 0) jet.fireCooldown = Math.max(0, jet.fireCooldown - dt);
     const dKm = plane.distanceKmTo(jet.x, jet.y);
-    const inSameWarzone = currentAirspace?.status === 'WARZONE' && currentAirspace.name === jet.countryName;
-    if (!landedAt && inSameWarzone && dKm < 210 && jet.cooldown <= 0) {
+    const shouldChase = !landedAt && jet.cooldown <= 0 && (jet.state === 'pursuit' ? dKm < 750 : dKm < 550);
+    if (shouldChase) {
+      if (jet.state !== 'pursuit') hud.toast(`INTERCEPTOR SCRAMBLED (${jet.countryName})!`, 'warn');
       jet.state = 'pursuit';
       const desired = headingTo(jet, plane);
-      jet.heading = approachAngle(jet.heading, desired, 1.8 * dt);
-      jet.speed = 56;
-      if (!alert) alert = 'INTERCEPTOR PURSUIT — EXIT WARZONE';
+      jet.heading = approachAngle(jet.heading, desired, 2.0 * dt);
+      jet.speed = 25;
+      if (!alert) alert = 'INTERCEPTOR PURSUIT — BOOST OR EVADE';
+      if (dKm < 150 && (jet.fireCooldown ?? 0) <= 0) {
+        jet.fireCooldown = 4.5;
+        threats.missiles.push({
+          x: jet.x, y: jet.y,
+          heading: desired,
+          speed: 38,
+          life: 5.5,
+        });
+        audio.blip('fail');
+        hud.toast('INTERCEPTOR FIRED MISSILE!', 'warn');
+      }
       if (dKm < 24) {
-        jet.cooldown = 6;
+        jet.cooldown = 5;
         jet.state = 'patrol';
         state.hull = Math.max(0, (state.hull ?? 100) - 30);
         spawnBurst(plane, 12, PALETTE.WARNING);
@@ -4537,7 +4550,7 @@ function updateAirspaceAndThreats(dt) {
       }
     } else {
       jet.state = 'patrol';
-      jet.speed = 32;
+      jet.speed = 16;
       const homeHeading = headingTo(jet, { x: jet.homeX, y: jet.homeY });
       const distHome = distanceKm(worldToLonLat(jet.x, jet.y), worldToLonLat(jet.homeX, jet.homeY));
       jet.heading = distHome > 260
