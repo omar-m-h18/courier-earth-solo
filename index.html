@@ -390,6 +390,9 @@ html, body {
 
 /* ---------------------------------------------------------------- touch controls */
 
+/* #hud > * would otherwise override the toasts' pointer-events: none. */
+#hud > .hud-toasts { pointer-events: none; }
+
 .touch {
   display: none;
   position: absolute;
@@ -541,7 +544,7 @@ html, body {
   <body>
     <div id="app">
       <canvas id="game" aria-label="World map and aircraft"></canvas>
-      <div id="hud" aria-live="polite"></div>
+      <div id="hud"></div>
       <div id="touch" class="touch" hidden>
         <div class="touch__cluster touch__cluster--throttle">
           <span class="touch__label">Throttle</span>
@@ -817,6 +820,8 @@ function pxToKmh(pxps) {
 // Simulation always advances in whole `fixedDt` steps so physics is stable
 // across 60/120/144 Hz displays; rendering receives a 0..1 alpha.
 
+let errored = false;
+
 function createLoop({ update, render, fixedDt = 1 / 60, maxSteps = 5 }) {
   let raf = 0;
   let running = false;
@@ -825,20 +830,27 @@ function createLoop({ update, render, fixedDt = 1 / 60, maxSteps = 5 }) {
 
   function frame(now) {
     if (!running) return;
-    const elapsed = Math.min((now - last) / 1000, 0.25);
-    last = now;
-    acc += elapsed;
+    try {
+      const elapsed = Math.min((now - last) / 1000, 0.25);
+      last = now;
+      acc += elapsed;
 
-    let steps = 0;
-    while (acc >= fixedDt && steps < maxSteps) {
-      update(fixedDt);
-      acc -= fixedDt;
-      steps++;
+      let steps = 0;
+      while (acc >= fixedDt && steps < maxSteps) {
+        update(fixedDt);
+        acc -= fixedDt;
+        steps++;
+      }
+      // If we fell far behind (tab switch), drop the backlog instead of spiralling.
+      if (steps === maxSteps) acc = 0;
+
+      render(acc / fixedDt);
+    } catch (err) {
+      if (!errored) {
+        errored = true;
+        console.error('frame error', err);
+      }
     }
-    // If we fell far behind (tab switch), drop the backlog instead of spiralling.
-    if (steps === maxSteps) acc = 0;
-
-    render(acc / fixedDt);
     raf = requestAnimationFrame(frame);
   }
 
@@ -1112,6 +1124,18 @@ function loadGame() {
     data.upgrades = { tank: 0, engine: 0, speed: 0, gear: 0, ...(data.upgrades ?? {}) };
     data.settings = { reducedMotion: false, muted: false, ...(data.settings ?? {}) };
     data.stats = { delivered: 0, km: 0, bestStreak: 0, ...(data.stats ?? {}) };
+
+    const c = data.contract;
+    if (!(c && typeof c === 'object'
+      && typeof c.id === 'string' && typeof c.fromId === 'string' && typeof c.toId === 'string'
+      && Number.isFinite(c.payout) && Number.isFinite(c.distanceKm)
+      && c.cargo && Number.isFinite(c.cargo.weight))) {
+      data.contract = null;
+    }
+    if (!Number.isFinite(data.money)) data.money = 2500;
+    for (const key of Object.keys(data.stats)) {
+      if (!Number.isFinite(data.stats[key])) data.stats[key] = 0;
+    }
     return data;
   } catch {
     return null;
@@ -1427,7 +1451,7 @@ class AudioEngine {
     const base = 46 + speedRatio * 70;
     this.engineOscA.frequency.setTargetAtTime(base, now, 0.15);
     this.engineOscB.frequency.setTargetAtTime(base * 1.5, now, 0.15);
-    this.engineGain.gain.setTargetAtTime(0.05 + speedRatio * 0.14, now, 0.2);
+    this.engineGain.gain.setTargetAtTime(speedRatio <= 0 ? 0 : 0.05 + speedRatio * 0.14, now, 0.2);
     void altitudeRatio;
   }
 
@@ -2197,6 +2221,7 @@ class HUD {
     this.hint = el('div', 'hud-hint panel', 'W/S throttle · A/D turn · SPACE brake · E deliver');
 
     this.toasts = el('div', 'hud-toasts');
+    this.toasts.setAttribute('aria-live', 'polite');
 
     this.root.append(
       this.money, this.contractCard, this.minimapPanel,
@@ -2244,12 +2269,11 @@ class HUD {
 
     if (contract && destCity) {
       const remaining = Math.max(0, plane.distanceKmTo(destCity.x, destCity.y));
-      const key = `${contract.id}:${Math.round(remaining)}:${contract.payout}`;
+      const key = `${contract.id}|${originCity?.id ?? ''}|${destCity.id}|${contract.payout}|${contract.cargo.weight}`;
       this.contractCard.hidden = false;
       this.contractCard.classList.toggle('is-near', remaining < 80);
       if (this._contractKey !== key) {
         this._contractKey = key;
-        const progress = 1 - clamp(remaining / contract.distanceKm, 0, 1);
         this.contractCard.innerHTML = '';
         const head = el('div', 'hud-contract__head');
         head.append(
@@ -2263,15 +2287,17 @@ class HUD {
           el('span', 'hud-contract__code', destCity.iso || '··'),
         );
         const dest = el('div', 'hud-contract__dest', destCity.name);
-        const meta = el('div', 'hud-contract__meta',
-          `${remaining.toLocaleString('en-US', { maximumFractionDigits: 0 })} km left · ${contract.cargo.weight} kg`);
+        this.contractMeta = el('div', 'hud-contract__meta');
         const bar = el('div', 'hud-bar hud-bar--route');
-        const fill = el('div', 'hud-bar__fill');
-        fill.style.width = `${progress * 100}%`;
-        fill.style.background = PALETTE.ROUTE_ACTIVE;
-        bar.append(fill);
-        this.contractCard.append(head, route, dest, meta, bar);
+        this.contractFill = el('div', 'hud-bar__fill');
+        this.contractFill.style.background = PALETTE.ROUTE_ACTIVE;
+        bar.append(this.contractFill);
+        this.contractCard.append(head, route, dest, this.contractMeta, bar);
       }
+      this.contractMeta.textContent =
+        `${remaining.toLocaleString('en-US', { maximumFractionDigits: 0 })} km left · ${contract.cargo.weight} kg`;
+      this.contractFill.style.width =
+        `${(1 - clamp(remaining / contract.distanceKm, 0, 1)) * 100}%`;
     } else {
       this.contractCard.hidden = true;
       this._contractKey = null;
@@ -2618,6 +2644,7 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 resize();
+window.addEventListener('blur', releaseTouchAxes);
 
 window.addEventListener('wheel', (e) => {
   if (mode !== 'flight') return;
@@ -2705,7 +2732,9 @@ function applySettings() {
 
 function startNewGame() {
   audio.start();
+  const settings = state?.settings ? { ...state.settings } : null;
   state = newGame();
+  if (settings) state.settings = settings;
   applySettings();
   const pool = data.cities.filter((c) => c.capital && c.pop > 1_500_000);
   const start = pool[Math.floor(Math.random() * pool.length)] ?? data.cities[0];
@@ -2717,7 +2746,9 @@ function startNewGame() {
 
 function continueGame(saved) {
   audio.start();
+  const settings = state?.settings ? { ...state.settings } : null;
   state = saved ?? newGame();
+  if (settings) state.settings = settings;
   applySettings();
   const city = state.contract
     ? cityById(state.contract.fromId) ?? cityById(state.atCityId) ?? data.cities[0]
@@ -2967,18 +2998,25 @@ function updateFlight(dt) {
 }
 
 function update(dt) {
-  if (mode !== 'flight') releaseTouchHeld();
+  if (mode !== 'flight') { releaseTouchHeld(); releaseTouchAxes(); }
   input.pollGamepads();
 
   if (input.wasPressed('pause')) {
     if (mode === 'flight') openPause();
-    else if (mode === 'paused' || mode === 'shop') resumeFlight();
+    else if (mode === 'paused') resumeFlight();
+    else if (mode === 'shop') {
+      if (shopReturn === 'briefing') openBriefing(currentCity);
+      else openPause();
+    }
   }
 
   if (mode === 'flight') updateFlight(dt);
-  else if (mode === 'success' || mode === 'failure' || mode === 'briefing') {
-    // Keep the world alive, but frozen for the aircraft.
-    camera.z += (camera.targetZ - camera.z) * 0.05;
+  else {
+    audio.setEngine(0, 0);
+    if (mode === 'success' || mode === 'failure' || mode === 'briefing') {
+      // Keep the world alive, but frozen for the aircraft.
+      camera.z += (camera.targetZ - camera.z) * 0.05;
+    }
   }
 
   // Particles
@@ -3032,6 +3070,15 @@ function releaseTouchHeld() {
   }
 }
 
+function releaseTouchAxes() {
+  for (const id of pointers.keys()) {
+    try { canvas.releasePointerCapture?.(id); } catch { /* pointer already gone */ }
+  }
+  pointers.clear();
+  input.touchThrottle = 0;
+  input.touchSteer = 0;
+}
+
 function syncTouchVisibility() {
   if (!touchEl) return;
   const show = mode === 'flight';
@@ -3079,6 +3126,7 @@ canvas.addEventListener('pointerdown', (e) => {
   });
 });
 canvas.addEventListener('pointermove', (e) => {
+  if (mode !== 'flight') return;
   const p = pointers.get(e.pointerId);
   if (!p) return;
   if (p.side === 'left') {
