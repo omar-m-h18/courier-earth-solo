@@ -78,8 +78,18 @@ rings, and 243 cities sorted by population. Attribution and hashes live in
 ## Deliberate deviations (do not regress)
 
 DOM HUD instead of canvas instruments · city labels only, no country labels ·
-touch controls without on-screen throttle/steer widgets · no permanent
-game-over · forgiving 60 km landing radius.
+no permanent game-over · forgiving 60 km landing radius.
+
+## Touch input
+
+The HUD stays DOM, but phones get a `#touch` control bar (throttle ▲/▼, BRAKE,
+steer ◀/▶) shown only under `(pointer: coarse)` and only while `mode ===
+'flight'`. It drives the same `input.down` action set as the keyboard, so
+gameplay logic has no touch-specific branch. Drag-on-canvas remains as a
+fallback: left half accumulates throttle relative to the drag start, right half
+steers. Below 760 px wide, toasts and the hint line are suppressed because they
+cover the aircraft; the control bar's own THROTTLE/STEER labels are the only
+on-screen guidance.
 
 ## Offline edition and deploy
 

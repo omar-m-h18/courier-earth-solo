@@ -56,6 +56,7 @@ html, body {
   height: 100%;
   display: block;
   cursor: crosshair;
+  touch-action: none;
 }
 
 #hud, #screens { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
@@ -387,6 +388,149 @@ html, body {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
 
+/* ---------------------------------------------------------------- touch controls */
+
+.touch {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 7;
+  height: calc(136px + env(safe-area-inset-bottom, 0px));
+  padding: 18px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.touch__cluster { position: relative; display: flex; gap: 8px; padding-top: 14px; }
+.touch__cluster--throttle { flex-direction: column; }
+.touch__cluster--steer { flex-direction: column; align-items: flex-end; }
+.touch__row { display: flex; gap: 10px; }
+.touch__label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font: 600 10px/1 var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.touch-btn {
+  pointer-events: auto;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 46px;
+  border: 1px solid var(--panel-brd);
+  border-radius: 10px;
+  background: rgba(16, 28, 38, 0.82);
+  color: var(--ink);
+  font: 600 20px/1 var(--font-ui);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  -webkit-tap-highlight-color: transparent;
+}
+.touch-btn--wide { width: 64px; height: 44px; }
+.touch-btn--brake {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  font: 700 10px/1.1 var(--font-ui);
+  letter-spacing: 0.1em;
+}
+.touch-btn.is-active {
+  background: var(--hub);
+  border-color: var(--hub);
+  color: #10202c;
+  transform: scale(0.96);
+}
+.touch-btn--brake.is-active { transform: translateX(-50%) scale(0.96); }
+
+@media (pointer: coarse) {
+  .touch:not([hidden]) { display: flex; }
+
+  /* Give the controls the bottom band; keep panels clear of it.
+     `top: auto` matters on tablets, where the desktop contract rule applies. */
+  .hud-instruments {
+    bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+    height: 84px;
+  }
+  .hud-contract {
+    top: auto;
+    bottom: calc(242px + env(safe-area-inset-bottom, 0px));
+  }
+  .hud-toasts { top: 26%; }
+  .hud-hint { display: none; }
+}
+
+/* Narrow touch screens fly without transient toasts: they cover the aircraft. */
+@media (pointer: coarse) and (max-width: 760px) {
+  .hud-toasts { display: none; }
+}
+
+/* Portrait phones: pin the contract under the top panels so the aircraft
+   stays visible in the middle of the screen. Tablets keep the desktop card. */
+@media (pointer: coarse) and (max-width: 760px) and (min-height: 521px) {
+  .hud-contract {
+    top: calc(150px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+    width: 94%;
+  }
+}
+
+/* Very narrow phones: shrink the outer clusters so BRAKE stays centered
+   without touching the steer buttons. */
+@media (pointer: coarse) and (max-width: 360px) {
+  .touch-btn { width: 50px; }
+  .touch-btn--wide { width: 58px; }
+  .touch-btn--brake { width: 60px; height: 60px; }
+  .touch__row { gap: 6px; }
+}
+
+@media (pointer: coarse) and (max-height: 520px) {
+  .touch {
+    height: calc(128px + env(safe-area-inset-bottom, 0px));
+    padding-top: 12px;
+  }
+  .touch__cluster { padding-top: 12px; }
+  .touch-btn { height: 44px; width: 52px; font-size: 17px; }
+  .touch-btn--wide { width: 58px; }
+  .touch-btn--brake { width: 60px; height: 60px; }
+  .hud-instruments {
+    bottom: calc(136px + env(safe-area-inset-bottom, 0px));
+    height: 58px;
+  }
+  .hud-contract {
+    top: auto;
+    bottom: calc(202px + env(safe-area-inset-bottom, 0px));
+    width: 40%;
+    min-height: 0;
+  }
+  .hud-contract__meta,
+  .hud-contract .hud-bar--route,
+  .hud-toasts { display: none; }
+  .hud-heading {
+    top: 8px;
+    bottom: auto;
+    left: 46%;
+    width: 12%;
+    height: 34px;
+  }
+}
+
 .reduced-motion .toast,
 .reduced-motion .hud-contract,
 .reduced-motion .screen__panel,
@@ -398,6 +542,21 @@ html, body {
     <div id="app">
       <canvas id="game" aria-label="World map and aircraft"></canvas>
       <div id="hud" aria-live="polite"></div>
+      <div id="touch" class="touch" hidden>
+        <div class="touch__cluster touch__cluster--throttle">
+          <span class="touch__label">Throttle</span>
+          <button type="button" class="touch-btn touch-btn--wide" data-action="throttleUp" aria-label="Throttle up">▲</button>
+          <button type="button" class="touch-btn touch-btn--wide" data-action="throttleDown" aria-label="Throttle down">▼</button>
+        </div>
+        <button type="button" class="touch-btn touch-btn--brake" data-action="brake" aria-label="Brake and land">BRAKE</button>
+        <div class="touch__cluster touch__cluster--steer">
+          <span class="touch__label">Steer</span>
+          <div class="touch__row">
+            <button type="button" class="touch-btn" data-action="turnLeft" aria-label="Turn left">◀</button>
+            <button type="button" class="touch-btn" data-action="turnRight" aria-label="Turn right">▶</button>
+          </div>
+        </div>
+      </div>
       <div id="screens"></div>
       <div id="boot" class="boot">
         <div class="boot__inner">
@@ -2065,7 +2224,7 @@ class HUD {
     if (!this.visible) return;
     const { state, plane, contract, destCity, originCity, camera, cities } = frame;
 
-    this.moneyValue.textContent = `${Math.round(state.money).toLocaleString('en-US')}`;
+    this.moneyValue.textContent = `$${Math.round(state.money).toLocaleString('en-US')}`;
     this.moneyLabel.textContent = `SCORE ${String(state.stats.delivered).padStart(3, '0')}`;
 
     const tank = fuelTank(state);
@@ -2095,7 +2254,7 @@ class HUD {
         const head = el('div', 'hud-contract__head');
         head.append(
           el('span', 'hud-label', 'ACTIVE CONTRACT'),
-          el('span', 'hud-contract__pay', `${contract.payout.toLocaleString('en-US')}`),
+          el('span', 'hud-contract__pay', `$${contract.payout.toLocaleString('en-US')}`),
         );
         const route = el('div', 'hud-contract__route');
         route.append(
@@ -2283,7 +2442,7 @@ class Screens {
       const risk = contractRisk(offer, state);
       const riskChip = h('div', `offer__risk risk risk--${risk.toLowerCase()}`, risk);
       side.append(
-        h('div', 'offer__pay', `${offer.payout.toLocaleString('en-US')}`),
+        h('div', 'offer__pay', `$${offer.payout.toLocaleString('en-US')}`),
         riskChip,
       );
       row.append(main, side);
@@ -2343,7 +2502,7 @@ class Screens {
     const totalRow = h('div', 'breakdown__row breakdown__row--total');
     totalRow.append(
       h('span', 'breakdown__label', 'TOTAL'),
-      h('span', 'breakdown__value', `${breakdown.total.toLocaleString('en-US')}`),
+      h('span', 'breakdown__value', `$${breakdown.total.toLocaleString('en-US')}`),
     );
     rows.append(totalRow);
     panel.append(rows, button('NEXT CONTRACT', 'btn--primary btn--block', onNext));
@@ -2367,7 +2526,7 @@ class Screens {
     panel.classList.add('screen__panel--wide');
     panel.append(
       h('p', 'eyebrow', 'HANGAR'),
-      h('h2', 'screen__title', `BALANCE ${Math.round(state.money).toLocaleString('en-US')}`),
+      h('h2', 'screen__title', `BALANCE $${Math.round(state.money).toLocaleString('en-US')}`),
     );
     const rows = h('div', 'shop');
     for (const def of UPGRADES) {
@@ -2384,7 +2543,7 @@ class Screens {
       info.append(name, h('div', 'shop__effect', def.effect));
       const buy = cost == null
         ? button('MAXED', 'btn--small', () => {})
-        : button(`${cost.toLocaleString('en-US')}`, 'btn--small', () => onBuy(def.id));
+        : button(`$${cost.toLocaleString('en-US')}`, 'btn--small', () => onBuy(def.id));
       if (cost != null && state.money < cost) buy.classList.add('is-disabled');
       if (cost == null) buy.disabled = true;
       row.append(info, buy);
@@ -2416,6 +2575,7 @@ const canvas = document.getElementById('game');
 const bootEl = document.getElementById('boot');
 const bootStatus = document.getElementById('boot-status');
 const bootFill = document.getElementById('boot-fill');
+const touchEl = document.getElementById('touch');
 
 const input = new Input().attach();
 const camera = new Camera();
@@ -2442,6 +2602,8 @@ let particles = [];
 let cssW = 1;
 let cssH = 1;
 let dpr = 1;
+const touchHeld = new Set();
+let touchVisible = null;
 
 // ---------------------------------------------------------------- viewport
 
@@ -2609,7 +2771,7 @@ function acceptContract(offer, city) {
   screens.hide();
   hud.setVisible(true);
   audio.blip('accept');
-  hud.toast(`Contract accepted · ${destCity.name} · ${offer.payout.toLocaleString('en-US')}`, 'ok');
+  hud.toast(`Contract accepted · ${destCity.name} · $${offer.payout.toLocaleString('en-US')}`, 'ok');
 }
 
 function openPause() {
@@ -2734,9 +2896,9 @@ function deliver(city, fuelLeft = plane.fuel) {
   spawnBurst(city, 16, PALETTE.SUCCESS);
 
   const breakdown = [
-    ['PAYOUT', `${payout.toLocaleString('en-US')}`],
-    ['FUEL BONUS', `${fuelBonus.toLocaleString('en-US')}`],
-    ['TIME BONUS', `${timeBonus.toLocaleString('en-US')}`],
+    ['PAYOUT', `$${payout.toLocaleString('en-US')}`],
+    ['FUEL BONUS', `$${fuelBonus.toLocaleString('en-US')}`],
+    ['TIME BONUS', `$${timeBonus.toLocaleString('en-US')}`],
     ['STREAK', `×${state.streak}`],
   ];
   breakdown.total = total;
@@ -2805,6 +2967,7 @@ function updateFlight(dt) {
 }
 
 function update(dt) {
+  if (mode !== 'flight') releaseTouchHeld();
   input.pollGamepads();
 
   if (input.wasPressed('pause')) {
@@ -2832,6 +2995,7 @@ function update(dt) {
 }
 
 function render() {
+  syncTouchVisibility();
   if (!data) return;
   renderer.draw({
     camera,
@@ -2859,17 +3023,66 @@ const loop = createLoop({ update, render, fixedDt: 1 / 60 });
 
 // ---------------------------------------------------------------- touch
 
+function releaseTouchHeld() {
+  if (!touchHeld.size) return;
+  for (const action of touchHeld) input.down.delete(action);
+  touchHeld.clear();
+  if (touchEl) {
+    for (const btn of touchEl.querySelectorAll('.is-active')) btn.classList.remove('is-active');
+  }
+}
+
+function syncTouchVisibility() {
+  if (!touchEl) return;
+  const show = mode === 'flight';
+  if (show === touchVisible) return;
+  touchVisible = show;
+  touchEl.hidden = !show;
+}
+
+function bindTouchControls() {
+  if (!touchEl) return;
+  for (const btn of touchEl.querySelectorAll('[data-action]')) {
+    const action = btn.dataset.action;
+    const release = () => {
+      if (!touchHeld.delete(action)) return;
+      input.down.delete(action);
+      btn.classList.remove('is-active');
+    };
+    btn.addEventListener('pointerdown', (e) => {
+      if (mode !== 'flight') return;
+      e.preventDefault();
+      audio.start();
+      touchHeld.add(action);
+      input.down.add(action);
+      btn.classList.add('is-active');
+      btn.setPointerCapture?.(e.pointerId);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave']) {
+      btn.addEventListener(type, release);
+    }
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+}
+
 const pointers = new Map();
 canvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse') return;
+  if (mode !== 'flight') return;
   audio.start();
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, side: e.clientX < cssW / 2 ? 'left' : 'right' });
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, {
+    x: e.clientX, y: e.clientY,
+    startX: e.clientX, startY: e.clientY,
+    startThrottle: input.touchThrottle,
+    side: e.clientX < cssW / 2 ? 'left' : 'right',
+  });
 });
 canvas.addEventListener('pointermove', (e) => {
   const p = pointers.get(e.pointerId);
   if (!p) return;
   if (p.side === 'left') {
-    input.touchThrottle = clamp((p.startY - e.clientY) / (cssH * 0.22), -1, 1);
+    input.touchThrottle = clamp(p.startThrottle + (p.startY - e.clientY) / (cssH * 0.30), -1, 1);
   } else {
     input.touchSteer = clamp((e.clientX - p.startX) / 90, -1, 1);
   }
@@ -2883,6 +3096,7 @@ function endPointer(e) {
 }
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------------------------------------------------------------- boot
 
@@ -2895,6 +3109,7 @@ async function boot() {
     thumb = bakeMinimap(data.land);
     hud = new HUD(document.getElementById('hud'), thumb);
     screens = new Screens(document.getElementById('screens'));
+    bindTouchControls();
     hud.pauseButton.addEventListener('click', () => openPause());
 
     const startCity = data.cities.find((c) => c.id === 'london-gb') ?? data.cities[0];
