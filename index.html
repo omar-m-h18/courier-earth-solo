@@ -1115,11 +1115,11 @@ function newGame() {
   };
 }
 
-function loadGame() {
+function parseSave(raw) {
   try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return null;
-    const data = JSON.parse(raw);
+    if (!raw || typeof raw !== 'string') return null;
+    const parsed = JSON.parse(raw);
+    const data = parsed?.state && typeof parsed.state === 'object' ? parsed.state : parsed;
     if (data?.version !== 1) return null;
     data.upgrades = { tank: 0, engine: 0, speed: 0, gear: 0, ...(data.upgrades ?? {}) };
     data.settings = { reducedMotion: false, muted: false, ...(data.settings ?? {}) };
@@ -1140,6 +1140,26 @@ function loadGame() {
   } catch {
     return null;
   }
+}
+
+function loadGame() {
+  try {
+    return parseSave(localStorage.getItem(KEY));
+  } catch {
+    return null;
+  }
+}
+
+function exportSave(state) {
+  return JSON.stringify({
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    state,
+  }, null, 2);
+}
+
+function importSave(raw) {
+  return parseSave(raw);
 }
 
 function saveGame(state) {
@@ -2420,7 +2440,7 @@ class Screens {
     return { screen, panel };
   }
 
-  showTitle({ hasSave, onNew, onContinue, onToggleMotion, onToggleMute, reducedMotion, muted }) {
+  showTitle({ hasSave, onNew, onContinue, onExport, onImport, onToggleMotion, onToggleMute, reducedMotion, muted }) {
     const { panel } = this._mount('title');
     panel.classList.add('screen__panel--bare');
     panel.append(
@@ -2435,6 +2455,8 @@ class Screens {
       button(reducedMotion ? 'REDUCED MOTION: ON' : 'REDUCED MOTION: OFF', 'btn--small', onToggleMotion),
       button(muted ? 'SOUND: OFF' : 'SOUND: ON', 'btn--small', onToggleMute),
     );
+    if (hasSave && onExport) opts.append(button('EXPORT SAVE', 'btn--small', onExport));
+    if (onImport) opts.append(button('IMPORT SAVE', 'btn--small', onImport));
     const help = h('p', 'title__help',
       'Fly with W/S · turn with A/D · Space to brake · E to deliver. Land slow and low inside the target ring.');
     panel.append(actions, opts, help);
@@ -2498,7 +2520,7 @@ class Screens {
     );
   }
 
-  showPause({ context, canShop, hasContract, onResume, onShop, onAbandon, onQuit }) {
+  showPause({ context, canShop, hasContract, onResume, onShop, onAbandon, onExport, onQuit }) {
     const { panel } = this._mount('pause');
     panel.append(
       h('p', 'eyebrow', context === 'city' ? 'ON THE GROUND' : 'FLIGHT PAUSED'),
@@ -2508,6 +2530,7 @@ class Screens {
     actions.append(button(context === 'city' ? 'TAKE OFF' : 'RESUME', 'btn--primary', onResume));
     if (canShop) actions.append(button('HANGAR / UPGRADES', 'btn--ghost', onShop));
     if (hasContract) actions.append(button('ABANDON CONTRACT', 'btn--danger', onAbandon));
+    if (onExport) actions.append(button('EXPORT SAVE', 'btn--ghost', onExport));
     actions.append(button('QUIT TO TITLE', 'btn--ghost', onQuit));
     panel.append(actions);
   }
@@ -2709,6 +2732,8 @@ function openTitle() {
     muted: state?.settings.muted ?? false,
     onNew: () => { screens.hide(); startNewGame(); },
     onContinue: () => { screens.hide(); continueGame(saved); },
+    onExport: () => downloadSave(saved),
+    onImport: () => triggerImportSave(),
     onToggleMotion: (e) => {
       e?.preventDefault?.();
       if (!state) state = newGame();
@@ -2805,6 +2830,42 @@ function acceptContract(offer, city) {
   hud.toast(`Contract accepted · ${destCity.name} · $${offer.payout.toLocaleString('en-US')}`, 'ok');
 }
 
+function downloadSave(targetState) {
+  if (!targetState) return;
+  const blob = new Blob([exportSave(targetState)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `courier-earth-save-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  hud.toast('Save exported', 'ok');
+}
+
+function triggerImportSave() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.addEventListener('change', async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      const imported = importSave(await file.text());
+      if (!imported) {
+        hud.toast('Invalid save file', 'warn');
+        return;
+      }
+      saveGame(imported);
+      screens.hide();
+      continueGame(imported);
+      hud.toast('Save imported', 'ok');
+    } catch {
+      hud.toast('Could not read save file', 'warn');
+    }
+  });
+  input.click();
+}
+
 function openPause() {
   if (mode !== 'flight' && mode !== 'paused') return;
   mode = 'paused';
@@ -2821,6 +2882,7 @@ function openPause() {
       hud.toast('Contract abandoned', 'warn');
       audio.blip('fail');
     },
+    onExport: () => downloadSave(state),
     onQuit: () => { saveGame(state); openTitle(); },
   });
 }
