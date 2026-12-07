@@ -13,10 +13,12 @@ cargo plane over real country geometry, carry cargo between real cities, and
 manage fuel and range. Inspired by Sebastian Lague's *Geographical Adventures*.
 Playable locally, on GitHub Pages, and as a single-file offline edition.
 
-**Shipped today:** title/continue, three-offer contract board, real-time flight,
-landing and delivery, fuel and economy (payout + fuel bonus + time bonus),
-four upgrade tracks, localStorage saves, DOM HUD, minimap, procedural audio,
-pause/hangar, touch input, and a generated single-file build.
+**Shipped today:** title/continue with **Classic** and **Warzone Courier** modes,
+three-offer contract board, real-time flight, landing and delivery, fuel and
+economy (payout + fuel bonus + time bonus), four upgrade tracks (plus `chaff`
+flare pods in Warzone Courier), localStorage saves with JSON export/import, DOM
+HUD, minimap (with warzone/threat overlays), procedural audio, pause/hangar,
+touch input (including `FLARE`), and a single-file offline build.
 
 ## Non-negotiables
 
@@ -55,9 +57,16 @@ pause/hangar, touch input, and a generated single-file build.
 - Running out of fuel or failing an approach never hard-ends the run: retry for
   a fee, or return to the hub.
 - Deliveries pay payout + fuel bonus + time bonus and increment the streak.
-- Persist under `courier-earth:v1`; saves must survive refresh and degrade
-  gracefully when storage is unavailable.
-- Upgrades: `tank`, `engine`, `speed`, `gear`.
+- Persist under `courier-earth:v1` (Classic) and `courier-earth:warzone:v1`
+  (Warzone Courier), with JSON export/import; saves must survive refresh and
+  degrade gracefully when storage is unavailable.
+- Upgrades: `tank`, `engine`, `speed`, `gear` (plus `chaff` flare pods in Warzone Courier).
+- **Warzone Courier rules:** starts at 45% fuel (`36` units) and persists fuel
+  across deliveries and upgrades; `WARZONE` countries spawn SAM radar sites and
+  interceptors (`F` / touch `FLARE` to decoy); `HIGH_TAX` countries charge
+  overflight and landing tariffs; stopover terminals compare nearby city fuel
+  prices (`$/u`); `CONTRABAND` / locally `RESTRICTED` cargo triggers customs
+  inspections on landing.
 
 ## Data
 

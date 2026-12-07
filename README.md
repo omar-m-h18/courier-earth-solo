@@ -8,6 +8,12 @@ data are embedded directly in `index.html`.
 **Double-click `index.html` to play.** It runs straight from `file://` — no
 server, no Node.js, and no internet connection required.
 
+## Game Modes
+
+- **Classic**: Open skies, free refueling at every city, and the original global cargo contract loop.
+- **Warzone Courier**: Contested airspace with `WARZONE` countries (SAM radar rings, tracking missiles, and patrolling interceptors) and `HIGH_TAX` countries (overflight & landing tariffs), local fuel price comparison (`$/u`) at stopover terminals, `LEGAL` / `RESTRICTED` / `CONTRABAND` cargo manifests with customs inspections, and `F` / touch `FLARE` countermeasures.
+- **Save Export / Import**: Export your run as JSON from the Title or Pause menu and import it back anytime.
+
 ## GitHub Pages
 
 The same file works unchanged on GitHub Pages: commit `index.html` at the

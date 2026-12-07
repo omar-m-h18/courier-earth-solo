@@ -539,6 +539,134 @@ html, body {
 .reduced-motion .screen__panel,
 .reduced-motion .hud-tile.is-critical .hud-tile__value { animation: none !important; }
 
+/* Warzone Courier mode additions */
+.mode-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.mode-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 10px;
+  background: rgba(23, 40, 54, 0.85);
+  border: 1px solid var(--panel-border, #345065);
+  text-align: left;
+}
+.mode-card--warzone { border-color: rgba(228, 87, 46, 0.55); }
+.mode-card__title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #F4EBD8;
+}
+.mode-card--warzone .mode-card__title { color: #FF9A6E; }
+.mode-card__desc {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #A9BCC6;
+  margin-bottom: 6px;
+}
+.mode-card__actions { display: flex; flex-direction: column; gap: 6px; margin-top: auto; }
+@media (max-width: 600px) { .mode-grid { grid-template-columns: 1fr; } }
+
+.hud-airspace {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  border-radius: 999px;
+  z-index: 12;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.hud-airspace.is-open { color: #7FC29B; border-color: rgba(127, 194, 155, 0.45); }
+.hud-airspace.is-tax { color: #F2C14E; border-color: rgba(242, 193, 78, 0.55); }
+.hud-airspace.is-war {
+  color: #FF9A6E;
+  border-color: rgba(228, 87, 46, 0.75);
+  background: rgba(45, 16, 18, 0.9);
+}
+
+.hud-threat {
+  position: fixed;
+  top: calc(52px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 16px;
+  border-radius: 8px;
+  background: rgba(160, 28, 28, 0.92);
+  border: 1px solid #FF9A6E;
+  color: #FFF4E8;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  z-index: 13;
+  pointer-events: none;
+}
+
+.hud-tile__sub {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: #A9BCC6;
+}
+
+.chip {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.chip--legal { background: rgba(127, 194, 155, 0.18); color: #7FC29B; border: 1px solid rgba(127, 194, 155, 0.45); }
+.chip--restricted { background: rgba(242, 193, 78, 0.18); color: #F2C14E; border: 1px solid rgba(242, 193, 78, 0.45); }
+.chip--contraband { background: rgba(228, 87, 46, 0.22); color: #FF9A6E; border: 1px solid rgba(228, 87, 46, 0.55); }
+.chip--war { background: rgba(228, 87, 46, 0.22); color: #FF9A6E; border: 1px solid rgba(228, 87, 46, 0.55); }
+
+.fuel-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(16, 28, 38, 0.7);
+  border: 1px solid rgba(52, 80, 101, 0.7);
+}
+.fuel-compare__row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #A9BCC6;
+}
+.fuel-compare__row strong { color: #F4EBD8; }
+.refuel-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.touch-btn--flare {
+  position: absolute;
+  bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+  right: 16px;
+  width: 68px;
+  height: 44px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  border-color: rgba(242, 193, 78, 0.65);
+  color: #F2C14E;
+}
+
 </style>
   </head>
   <body>
@@ -552,6 +680,7 @@ html, body {
           <button type="button" class="touch-btn touch-btn--wide" data-action="throttleDown" aria-label="Throttle down">▼</button>
         </div>
         <button type="button" class="touch-btn touch-btn--brake" data-action="brake" aria-label="Brake and land">BRAKE</button>
+        <button type="button" class="touch-btn touch-btn--flare" data-action="flare" aria-label="Deploy flares" hidden>FLARE</button>
         <div class="touch__cluster touch__cluster--steer">
           <span class="touch__label">Steer</span>
           <div class="touch__row">
@@ -806,6 +935,7 @@ const UPGRADES = [
   { id: 'engine', name: 'EFFICIENT ENGINES', effect: '−12% fuel burn per tier', costs: [1500, 3000, 6000] },
   { id: 'speed', name: 'FASTER CRUISE', effect: '+40 km/h top speed per tier', costs: [1800, 3600, 7200] },
   { id: 'gear', name: 'STURDIER GEAR', effect: '+35% landing tolerance per tier', costs: [900, 1800, 3600] },
+  { id: 'chaff', name: 'FLARE PODS', effect: '+2 flares & slower SAM lock', costs: [1100, 2200, 4400], warzoneOnly: true },
 ];
 
 function kmhToPx(kmh) {
@@ -883,6 +1013,7 @@ const BINDINGS = {
   turnRight: ['KeyD', 'ArrowRight'],
   boost: ['ShiftLeft', 'ShiftRight'],
   brake: ['Space'],
+  flare: ['KeyF'],
   interact: ['KeyE', 'Enter'],
   zoomIn: ['Equal', 'NumpadAdd'],
   zoomOut: ['Minus', 'NumpadSubtract'],
@@ -1056,6 +1187,12 @@ const PALETTE = {
   FOCUS: '#F2C14E',
   MINIMAP_LAND: '#56707B',
   MINIMAP_COAST: '#7FB3C8',
+  WARZONE_FILL: 'rgba(214, 69, 69, 0.22)',
+  WARZONE_BORDER: '#E4572E',
+  TAX_FILL: 'rgba(242, 193, 78, 0.14)',
+  TAX_BORDER: '#D99B26',
+  SAM_RING: 'rgba(228, 87, 46, 0.65)',
+  INTERCEPTOR: '#FF6B57',
 };
 
 const FONT_SERIF = 'Iowan Old Style, Palatino Linotype, Book Antiqua, Palatino, Georgia, serif';
@@ -1096,16 +1233,27 @@ function bakeMinimap(land) {
 
 
 const KEY = 'courier-earth:v1';
+const WARZONE_KEY = 'courier-earth:warzone:v1';
+const WARZONE_MODE_NAME = 'WARZONE COURIER';
 
-function newGame() {
+function storageKeyFor(modeId = 'classic') {
+  return modeId === 'warzone' ? WARZONE_KEY : KEY;
+}
+
+function newGame(modeId = 'classic') {
   return {
     version: 1,
+    modeId,
     money: START_MONEY,
-    upgrades: { tank: 0, engine: 0, speed: 0, gear: 0 },
+    upgrades: { tank: 0, engine: 0, speed: 0, gear: 0, chaff: 0 },
     stats: { delivered: 0, km: 0, bestStreak: 0 },
     streak: 0,
     atCityId: null,
     contract: null,
+    worldSeed: Math.floor(Math.random() * 1e9),
+    hull: 100,
+    flares: 3,
+    fuel: modeId === 'warzone' ? Math.round(TANK_BASE * 0.45) : TANK_BASE,
     settings: {
       reducedMotion: typeof window !== 'undefined'
         ? window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
@@ -1121,9 +1269,14 @@ function parseSave(raw) {
     const parsed = JSON.parse(raw);
     const data = parsed?.state && typeof parsed.state === 'object' ? parsed.state : parsed;
     if (data?.version !== 1) return null;
-    data.upgrades = { tank: 0, engine: 0, speed: 0, gear: 0, ...(data.upgrades ?? {}) };
+    data.modeId = data.modeId === 'warzone' ? 'warzone' : 'classic';
+    data.upgrades = { tank: 0, engine: 0, speed: 0, gear: 0, chaff: 0, ...(data.upgrades ?? {}) };
     data.settings = { reducedMotion: false, muted: false, ...(data.settings ?? {}) };
     data.stats = { delivered: 0, km: 0, bestStreak: 0, ...(data.stats ?? {}) };
+    if (!Number.isFinite(data.worldSeed)) data.worldSeed = 424242;
+    if (!Number.isFinite(data.hull)) data.hull = 100;
+    if (!Number.isFinite(data.flares)) data.flares = 3;
+    if (!Number.isFinite(data.fuel)) data.fuel = data.modeId === 'warzone' ? Math.round(TANK_BASE * 0.45) : TANK_BASE;
 
     const c = data.contract;
     if (!(c && typeof c === 'object'
@@ -1142,9 +1295,9 @@ function parseSave(raw) {
   }
 }
 
-function loadGame() {
+function loadGame(modeId = 'classic') {
   try {
-    return parseSave(localStorage.getItem(KEY));
+    return parseSave(localStorage.getItem(storageKeyFor(modeId)));
   } catch {
     return null;
   }
@@ -1164,15 +1317,15 @@ function importSave(raw) {
 
 function saveGame(state) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    localStorage.setItem(storageKeyFor(state?.modeId), JSON.stringify(state));
   } catch {
     // Storage may be unavailable (private mode); the game still works.
   }
 }
 
-function clearSave() {
+function clearSave(modeId = 'classic') {
   try {
-    localStorage.removeItem(KEY);
+    localStorage.removeItem(storageKeyFor(modeId));
   } catch {
     /* ignore */
   }
@@ -1313,6 +1466,225 @@ function deliverySuccess(plane, destCity, state) {
   const slow = plane.kmh <= 120 * (1 + gear * 0.15);
   const low = plane.altitude <= 600 * (1 + gear * 0.2);
   return distKm <= radius && slow && low;
+}
+
+// ---------------------------------------------------------------- Warzone Courier: geopolitics, threats & legality
+
+const CARGO_WARZONE = [
+  { label: 'medical supplies', legality: 'LEGAL', mult: 1.0 },
+  { label: 'vaccine doses', legality: 'LEGAL', mult: 1.05 },
+  { label: 'spare avionics', legality: 'LEGAL', mult: 1.0 },
+  { label: 'coffee beans', legality: 'LEGAL', mult: 0.95 },
+  { label: 'lithium cells', legality: 'RESTRICTED', mult: 1.3 },
+  { label: 'dual-use optics', legality: 'RESTRICTED', mult: 1.35 },
+  { label: 'encrypted drives', legality: 'CONTRABAND', mult: 2.0 },
+  { label: 'unmarked crates', legality: 'CONTRABAND', mult: 2.25 },
+  { label: 'black-market parts', legality: 'CONTRABAND', mult: 2.1 },
+];
+
+function maxFlaresFor(state) {
+  return 3 + (state?.upgrades?.chaff ?? 0) * 2;
+}
+
+function pointInRing(px, py, ring) {
+  if (px < ring.minX || px > ring.maxX || py < ring.minY || py > ring.maxY) return false;
+  const pts = ring.points;
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i][0], yi = pts[i][1];
+    const xj = pts[j][0], yj = pts[j][1];
+    const intersect = ((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / ((yj - yi) || 1e-9) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+function countryAt(wx, wy, countries) {
+  if (!countries) return null;
+  for (const shift of [0, -WORLD_W, WORLD_W]) {
+    const px = wx + shift;
+    for (const c of countries) {
+      if (px < c.bbox.minX || px > c.bbox.maxX || wy < c.bbox.minY || wy > c.bbox.maxY) continue;
+      for (const ring of c.rings) {
+        if (pointInRing(px, wy, ring)) return c;
+      }
+    }
+  }
+  return null;
+}
+
+function generateWorldPolitics(countries, cities, seed, safeCityId) {
+  const rng = mulberry32(seed || 101);
+  const safeCountry = safeCityId
+    ? (() => {
+        const sc = cities.find((c) => c.id === safeCityId);
+        return sc ? countryAt(sc.x, sc.y, countries) : null;
+      })()
+    : null;
+
+  const byCountry = new Map();
+  for (const c of countries) {
+    const isSafe = safeCountry && c.name === safeCountry.name;
+    const roll = rng();
+    let status = 'OPEN';
+    if (!isSafe && roll < 0.25) status = 'WARZONE';
+    else if (roll < 0.55) status = 'HIGH_TAX';
+
+    const fuelPrice = status === 'WARZONE'
+      ? +(7.2 + rng() * 5.0).toFixed(2)
+      : status === 'HIGH_TAX'
+        ? +(5.4 + rng() * 4.2).toFixed(2)
+        : +(2.3 + rng() * 3.2).toFixed(2);
+    const landingTax = status === 'WARZONE'
+      ? Math.round(450 + rng() * 450)
+      : status === 'HIGH_TAX'
+        ? Math.round(350 + rng() * 520)
+        : Math.round(40 + rng() * 110);
+    const customsStrictness = status === 'HIGH_TAX'
+      ? 0.72 + rng() * 0.22
+      : status === 'WARZONE'
+        ? 0.55 + rng() * 0.30
+        : 0.18 + rng() * 0.28;
+
+    byCountry.set(c.name || String(c.id), {
+      name: c.name || 'International',
+      status,
+      fuelPrice,
+      landingTax,
+      customsStrictness,
+    });
+  }
+
+  const byCity = new Map();
+  for (const city of cities) {
+    const c = countryAt(city.x, city.y, countries);
+    const p = c ? byCountry.get(c.name || String(c.id)) : null;
+    byCity.set(city.id, p ?? {
+      name: city.country || 'Free Port',
+      status: 'OPEN',
+      fuelPrice: 3.1,
+      landingTax: 60,
+      customsStrictness: 0.25,
+    });
+  }
+  return { byCountry, byCity };
+}
+
+function spawnWarzoneThreats(countries, politics, seed) {
+  const rng = mulberry32((seed || 101) + 777);
+  const sams = [];
+  const interceptors = [];
+  for (const c of countries) {
+    const p = politics.byCountry.get(c.name || String(c.id));
+    if (!p || p.status !== 'WARZONE') continue;
+    const samCount = c.area > 5000 ? 5 : c.area > 1500 ? 3 : 2;
+    let placed = 0;
+    for (let attempt = 0; attempt < 60 && placed < samCount; attempt++) {
+      const rx = c.bbox.minX + rng() * (c.bbox.maxX - c.bbox.minX);
+      const ry = c.bbox.minY + rng() * (c.bbox.maxY - c.bbox.minY);
+      const wx = wrapX(rx, WORLD_W);
+      if (countryAt(wx, ry, [c])) {
+        sams.push({
+          x: wx, y: ry,
+          countryName: c.name,
+          rangeKm: 280,
+          lockTimer: 0,
+          cooldown: 0,
+        });
+        placed++;
+      }
+    }
+    if (placed === 0) {
+      sams.push({
+        x: wrapX(c.centroidX, WORLD_W),
+        y: clamp(c.centroidY, 20, WORLD_H - 20),
+        countryName: c.name,
+        rangeKm: 280,
+        lockTimer: 0,
+        cooldown: 0,
+      });
+    }
+    const intCount = c.area > 5000 ? 2 : 1;
+    for (let i = 0; i < intCount; i++) {
+      interceptors.push({
+        x: wrapX(c.centroidX + (rng() - 0.5) * 40, WORLD_W),
+        y: clamp(c.centroidY + (rng() - 0.5) * 40, 20, WORLD_H - 20),
+        homeX: c.centroidX,
+        homeY: c.centroidY,
+        countryName: c.name,
+        heading: rng() * TAU,
+        speed: 34,
+        state: 'patrol',
+        cooldown: 0,
+      });
+    }
+  }
+  return { sams, interceptors, missiles: [] };
+}
+
+function routeCrossesWarzone(fromCity, toCity, countries, politics) {
+  const dLon = ((toCity.lon - fromCity.lon + 540) % 360) - 180;
+  for (let i = 1; i < 16; i++) {
+    const t = i / 16;
+    const lon = ((fromCity.lon + dLon * t + 540) % 360) - 180;
+    const lat = fromCity.lat + (toCity.lat - fromCity.lat) * t;
+    const w = lonLatToWorld(lon, lat);
+    const c = countryAt(w.x, w.y, countries);
+    if (c) {
+      const p = politics.byCountry.get(c.name || String(c.id));
+      if (p?.status === 'WARZONE') return true;
+    }
+  }
+  return false;
+}
+
+function makeWarzoneContract(fromCity, toCity, countries, politics, rng = Math.random) {
+  const base = makeContract(fromCity, toCity, rng);
+  const item = CARGO_WARZONE[Math.floor(rng() * CARGO_WARZONE.length)];
+  const crossesWar = routeCrossesWarzone(fromCity, toCity, countries, politics);
+  const destPol = politics.byCity.get(toCity.id);
+  const hazardMult = (crossesWar ? 1.3 : 1.0) * (destPol?.status === 'WARZONE' ? 1.25 : 1.0);
+  return {
+    ...base,
+    cargo: { label: item.label, weight: base.cargo.weight, legality: item.legality },
+    payout: Math.round(base.payout * item.mult * hazardMult),
+    crossesWarzone: crossesWar,
+  };
+}
+
+function makeWarzoneBoard(fromCity, cities, state, countries, politics, rng = Math.random) {
+  const baseOffers = makeBoard(fromCity, cities, state, rng);
+  const range = fuelRangeKm(state);
+  const longCandidate = cities.find((c) => {
+    if (c.id === fromCity.id || (!c.capital && c.pop < 1_000_000)) return false;
+    const d = kmBetween(fromCity, c);
+    return d >= range * 1.02 && d <= range * 1.38 && !baseOffers.some((o) => o.toId === c.id);
+  });
+
+  return baseOffers.map((o, idx) => {
+    const dest = (idx === 2 && longCandidate) ? longCandidate : (cities.find((c) => c.id === o.toId) ?? cities[0]);
+    const c = makeWarzoneContract(fromCity, dest, countries, politics, rng);
+    c.stopoverRequired = c.distanceKm > range * 0.95;
+    // Guarantee at least one legal option on the board.
+    if (idx === 0 && c.cargo.legality === 'CONTRABAND') {
+      c.cargo.legality = 'LEGAL';
+      c.cargo.label = 'medical supplies';
+      c.payout = Math.round(c.payout * 0.55);
+    }
+    return c;
+  });
+}
+
+function nearestFuelHubs(city, cities, politics, count = 3) {
+  return cities
+    .filter((c) => c.id !== city.id)
+    .map((c) => ({
+      city: c,
+      distKm: Math.round(kmBetween(city, c)),
+      pol: politics.byCity.get(c.id),
+    }))
+    .sort((a, b) => a.distKm - b.distKm)
+    .slice(0, count);
 }
 
 
@@ -1882,6 +2254,17 @@ class Renderer {
         ctx.stroke(landPath);
       }
 
+      // Geopolitical country tints in Warzone Courier.
+      if (frame.politics && countries) {
+        for (const country of countries) {
+          if (!country.path) continue;
+          const p = frame.politics.byCountry.get(country.name || String(country.id));
+          if (!p || p.status === 'OPEN') continue;
+          ctx.fillStyle = p.status === 'WARZONE' ? PALETTE.WARZONE_FILL : PALETTE.TAX_FILL;
+          ctx.fill(country.path, 'evenodd');
+        }
+      }
+
       // Country borders (dashed) at continent/local zoom.
       if (band !== 'world' && countries) {
         ctx.strokeStyle = PALETTE.BORDER;
@@ -1901,6 +2284,7 @@ class Renderer {
     this._drawGraticule(camera, style);
     this._drawRoute(camera, frame);
     if (cities) this._drawCities(camera, frame, style);
+    if (frame.threats) this._drawThreats(camera, frame.threats, time, frame.reducedMotion);
     if (frame.showPlane !== false) this._drawPlane(camera, plane, frame);
     if (particles?.length) this._drawParticles(particles);
     this._drawVignette();
@@ -2047,7 +2431,10 @@ class Renderer {
       if (labels >= labelLimit) break;
       const size = band === 'local' ? 13 : band === 'continent' ? 12 : 11;
       ctx.font = `${size}px ${FONT_SANS}`;
-      const text = city.name;
+      const pol = frame.politics?.byCity?.get(city.id);
+      const text = pol && band !== 'world'
+        ? `${city.name} · $${pol.fuelPrice.toFixed(1)}/u`
+        : city.name;
       const w = ctx.measureText(text).width;
       const lx = p.x + style.hubR + 4;
       const ly = p.y - style.hubR - 3;
@@ -2087,11 +2474,88 @@ class Renderer {
     void plane;
   }
 
+  _drawThreats(camera, threats, time, reducedMotion) {
+    const ctx = this.ctx;
+    const k = camera.scale;
+    const pulse = reducedMotion ? 0.65 : 0.45 + 0.35 * Math.sin((time / 700) * TAU);
+
+    for (const sam of threats.sams) {
+      const p = camera.worldToScreen(sam.x, sam.y);
+      const rPx = (sam.rangeKm / KM_PER_WORLD_PX) * k;
+      if (p.x + rPx < -40 || p.x - rPx > this.vw + 40 || p.y + rPx < -40 || p.y - rPx > this.vh + 40) continue;
+
+      ctx.save();
+      ctx.strokeStyle = PALETTE.SAM_RING;
+      ctx.globalAlpha = sam.lockTimer > 0 ? 0.9 : 0.45 * pulse + 0.2;
+      ctx.lineWidth = sam.lockTimer > 0 ? 2 : 1.25;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, rPx, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = PALETTE.WARNING;
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, Math.max(3, 3.5), 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    for (const jet of threats.interceptors) {
+      const p = camera.worldToScreen(jet.x, jet.y);
+      if (p.x < -30 || p.x > this.vw + 30 || p.y < -30 || p.y > this.vh + 30) continue;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(jet.heading);
+      ctx.fillStyle = jet.state === 'pursuit' ? PALETTE.WARNING : PALETTE.INTERCEPTOR;
+      ctx.strokeStyle = PALETTE.PANEL;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -8);
+      ctx.lineTo(6, 7);
+      ctx.lineTo(0, 4);
+      ctx.lineTo(-6, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (const m of threats.missiles) {
+      const p = camera.worldToScreen(m.x, m.y);
+      if (p.x < -20 || p.x > this.vw + 20 || p.y < -20 || p.y > this.vh + 20) continue;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(m.heading);
+      ctx.fillStyle = PALETTE.WARNING_TEXT;
+      ctx.beginPath();
+      ctx.moveTo(0, -6);
+      ctx.lineTo(3, 5);
+      ctx.lineTo(-3, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   _drawPlane(camera, plane, frame) {
     const ctx = this.ctx;
     const p = camera.worldToScreen(plane.x, plane.y);
     const s = 0.85 + 0.15 * clamp((camera.z + 0.6) / 1.6, 0, 1);
     const wing = 0.55 + 0.45 * Math.cos(plane.bank);
+
+    if (frame.samLockRatio > 0) {
+      const r = 46 - 26 * clamp(frame.samLockRatio, 0, 1);
+      ctx.save();
+      ctx.strokeStyle = PALETTE.WARNING;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     ctx.save();
     ctx.translate(p.x, p.y);
@@ -2235,7 +2699,18 @@ class HUD {
     this.altValue = el('span', 'hud-tile__value', '0');
     this.altTile.append(el('span', 'hud-label', 'ALT M'), this.altValue);
 
-    this.instruments.append(this.fuelTile, this.speedTile, this.altTile);
+    this.hullTile = el('div', 'hud-tile');
+    this.hullValue = el('span', 'hud-tile__value', '100%');
+    this.flaresSub = el('span', 'hud-tile__sub', 'FLARES 3');
+    this.hullTile.append(el('span', 'hud-label', 'HULL'), this.hullValue, this.flaresSub);
+    this.hullTile.hidden = true;
+
+    this.instruments.append(this.fuelTile, this.speedTile, this.altTile, this.hullTile);
+
+    this.airspacePill = el('div', 'hud-airspace panel is-open', 'AIRSPACE: OPEN');
+    this.airspacePill.hidden = true;
+    this.threatBanner = el('div', 'hud-threat', '');
+    this.threatBanner.hidden = true;
 
     this.heading = el('div', 'hud-heading panel');
     this.hint = el('div', 'hud-hint panel', 'W/S throttle · A/D turn · SPACE brake · E deliver');
@@ -2245,6 +2720,7 @@ class HUD {
 
     this.root.append(
       this.money, this.contractCard, this.minimapPanel,
+      this.airspacePill, this.threatBanner,
       this.instruments, this.heading, this.hint, this.toasts,
     );
   }
@@ -2283,6 +2759,35 @@ class HUD {
     this.speedValue.textContent = String(Math.round(plane.kmh));
     this.altValue.textContent = Math.round(plane.altitude).toLocaleString('en-US');
 
+    const isWarzone = state.modeId === 'warzone';
+    this.hullTile.hidden = !isWarzone;
+    this.airspacePill.hidden = !isWarzone;
+    if (isWarzone) {
+      const hull = Math.max(0, Math.round(state.hull ?? 100));
+      this.hullValue.textContent = `${hull}%`;
+      this.hullTile.classList.toggle('is-critical', hull < 35);
+      this.flaresSub.textContent = `FLARES ${state.flares ?? 0} [F]`;
+
+      const ap = frame.airspace;
+      this.airspacePill.className = 'hud-airspace panel ' + (
+        ap?.status === 'WARZONE' ? 'is-war' : ap?.status === 'HIGH_TAX' ? 'is-tax' : 'is-open'
+      );
+      this.airspacePill.textContent = ap
+        ? `${ap.status === 'WARZONE' ? 'WARZONE' : ap.status === 'HIGH_TAX' ? 'HIGH TAX' : 'OPEN'}: ${ap.name.toUpperCase()}`
+        : 'INTERNATIONAL AIRSPACE';
+
+      if (frame.threatAlert) {
+        this.threatBanner.hidden = false;
+        this.threatBanner.textContent = frame.threatAlert;
+      } else {
+        this.threatBanner.hidden = true;
+      }
+      this.hint.textContent = 'W/S throttle · A/D turn · F flare · SPACE brake · E menu';
+    } else {
+      this.threatBanner.hidden = true;
+      this.hint.textContent = 'W/S throttle · A/D turn · SPACE brake · E deliver';
+    }
+
     const deg = ((plane.heading * 180) / Math.PI + 360) % 360;
     const cardinals = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
     this.heading.textContent = `HDG ${String(Math.round(deg)).padStart(3, '0')}° ${cardinals[Math.round(deg / 45) % 8]}`;
@@ -2314,8 +2819,9 @@ class HUD {
         bar.append(this.contractFill);
         this.contractCard.append(head, route, dest, this.contractMeta, bar);
       }
+      const legText = contract.cargo.legality ? ` · ${contract.cargo.legality}` : '';
       this.contractMeta.textContent =
-        `${remaining.toLocaleString('en-US', { maximumFractionDigits: 0 })} km left · ${contract.cargo.weight} kg`;
+        `${remaining.toLocaleString('en-US', { maximumFractionDigits: 0 })} km left · ${contract.cargo.weight} kg${legText}`;
       this.contractFill.style.width =
         `${(1 - clamp(remaining / contract.distanceKm, 0, 1)) * 100}%`;
     } else {
@@ -2323,16 +2829,40 @@ class HUD {
       this._contractKey = null;
     }
 
-    this.drawMinimap(camera, plane, cities, destCity);
+    this.drawMinimap(camera, plane, cities, destCity, frame);
   }
 
-  drawMinimap(camera, plane, cities, destCity) {
+  drawMinimap(camera, plane, cities, destCity, frame) {
     const ctx = this.minimapCtx;
     ctx.clearRect(0, 0, MINI_W, MINI_H);
     ctx.drawImage(this.thumb, 0, 0, MINI_W, MINI_H);
 
     const toMiniX = (x) => (x / WORLD_W) * MINI_W;
     const toMiniY = (y) => (y / WORLD_H) * MINI_H;
+
+    if (frame?.politics && frame?.countries) {
+      ctx.save();
+      ctx.scale(MINI_W / WORLD_W, MINI_H / WORLD_H);
+      for (const c of frame.countries) {
+        if (!c.path) continue;
+        const p = frame.politics.byCountry.get(c.name || String(c.id));
+        if (!p || p.status === 'OPEN') continue;
+        ctx.fillStyle = p.status === 'WARZONE' ? 'rgba(228, 87, 46, 0.42)' : 'rgba(242, 193, 78, 0.25)';
+        ctx.fill(c.path, 'evenodd');
+      }
+      ctx.restore();
+    }
+
+    if (frame?.threats) {
+      ctx.fillStyle = PALETTE.WARNING;
+      for (const sam of frame.threats.sams) {
+        ctx.fillRect(toMiniX(sam.x) - 1, toMiniY(sam.y) - 1, 2, 2);
+      }
+      ctx.fillStyle = PALETTE.WARNING_TEXT;
+      for (const jet of frame.threats.interceptors) {
+        if (jet.state === 'pursuit') ctx.fillRect(toMiniX(jet.x) - 1.5, toMiniY(jet.y) - 1.5, 3, 3);
+      }
+    }
 
     // Viewport rectangle (drawn with seam copies).
     const scale = camera.scale;
@@ -2440,35 +2970,66 @@ class Screens {
     return { screen, panel };
   }
 
-  showTitle({ hasSave, onNew, onContinue, onExport, onImport, onToggleMotion, onToggleMute, reducedMotion, muted }) {
+  showTitle({
+    hasClassicSave, hasWarzoneSave,
+    onNewClassic, onContinueClassic,
+    onNewWarzone, onContinueWarzone,
+    onExport, onImport, onToggleMotion, onToggleMute, reducedMotion, muted,
+  }) {
     const { panel } = this._mount('title');
     panel.classList.add('screen__panel--bare');
     panel.append(
       h('h1', 'title', 'COURIER EARTH'),
       h('p', 'subtitle', 'DELIVER THE WORLD. ONE CONTRACT AT A TIME.'),
     );
-    const actions = h('div', 'title__actions');
-    actions.append(button('NEW FLIGHT', 'btn--primary', onNew));
-    if (hasSave) actions.append(button('CONTINUE', 'btn--ghost', onContinue));
+
+    const grid = h('div', 'mode-grid');
+
+    const classicCard = h('div', 'mode-card');
+    classicCard.append(
+      h('div', 'mode-card__title', 'CLASSIC'),
+      h('div', 'mode-card__desc', 'Open skies, free refueling at every city, pure global cargo flight.'),
+    );
+    const classicBtns = h('div', 'mode-card__actions');
+    classicBtns.append(button('NEW FLIGHT', 'btn--primary', onNewClassic));
+    if (hasClassicSave) classicBtns.append(button('CONTINUE', 'btn--ghost', onContinueClassic));
+    classicCard.append(classicBtns);
+
+    const warCard = h('div', 'mode-card mode-card--warzone');
+    warCard.append(
+      h('div', 'mode-card__title', WARZONE_MODE_NAME),
+      h('div', 'mode-card__desc', 'SAMs & interceptors in warzones, landing taxes, fuel price shopping & contraband checks.'),
+    );
+    const warBtns = h('div', 'mode-card__actions');
+    warBtns.append(button('NEW FLIGHT', 'btn--primary', onNewWarzone));
+    if (hasWarzoneSave) warBtns.append(button('CONTINUE', 'btn--ghost', onContinueWarzone));
+    warCard.append(warBtns);
+
+    grid.append(classicCard, warCard);
+
     const opts = h('div', 'title__options');
     opts.append(
       button(reducedMotion ? 'REDUCED MOTION: ON' : 'REDUCED MOTION: OFF', 'btn--small', onToggleMotion),
       button(muted ? 'SOUND: OFF' : 'SOUND: ON', 'btn--small', onToggleMute),
     );
-    if (hasSave && onExport) opts.append(button('EXPORT SAVE', 'btn--small', onExport));
+    if ((hasClassicSave || hasWarzoneSave) && onExport) opts.append(button('EXPORT SAVE', 'btn--small', onExport));
     if (onImport) opts.append(button('IMPORT SAVE', 'btn--small', onImport));
     const help = h('p', 'title__help',
-      'Fly with W/S · turn with A/D · Space to brake · E to deliver. Land slow and low inside the target ring.');
-    panel.append(actions, opts, help);
+      'Fly with W/S · turn with A/D · F for flares · Space to brake · E to deliver.');
+    panel.append(grid, opts, help);
   }
 
-  showBriefing({ city, offers, cities, onAccept, onBack, onShop, state }) {
+  showBriefing({ city, offers, cities, politics, onAccept, onBack, onShop, onRefuel, state }) {
     const { panel } = this._mount('briefing');
     panel.classList.add('screen__panel--wide');
+    const isWarzone = state.modeId === 'warzone';
+    const cityPol = isWarzone && politics ? politics.byCity.get(city.id) : null;
     panel.append(
-      h('p', 'eyebrow', 'FLIGHT BRIEFING'),
+      h('p', 'eyebrow', isWarzone ? `${WARZONE_MODE_NAME} · BRIEFING` : 'FLIGHT BRIEFING'),
       h('h2', 'screen__title', city.name),
-      h('p', 'screen__sub', `${city.country} · fuel and airframe reset · choose one contract`),
+      h('p', 'screen__sub', isWarzone && cityPol
+        ? `${city.country} · Fuel $${cityPol.fuelPrice.toFixed(2)}/u · Tax $${cityPol.landingTax} · verify legality & route`
+        : `${city.country} · fuel and airframe reset · choose one contract`),
     );
 
     const list = h('div', 'offers');
@@ -2481,10 +3042,25 @@ class Screens {
       row.tabIndex = 0;
       row.setAttribute('role', 'button');
       const main = h('div', 'offer__main');
+      const destPol = isWarzone && politics ? politics.byCity.get(offer.toId) : null;
+      const metaExtra = isWarzone && destPol
+        ? ` · Dest fuel $${destPol.fuelPrice.toFixed(2)}/u · Tax $${destPol.landingTax}`
+        : '';
+      const destTitle = h('div', 'offer__dest', dest ? dest.name : offer.toId);
+      if (isWarzone && offer.cargo.legality) {
+        const leg = offer.cargo.legality;
+        destTitle.append(' ', h('span', `chip chip--${leg.toLowerCase()}`, leg));
+      }
+      if (isWarzone && offer.crossesWarzone) {
+        destTitle.append(' ', h('span', 'chip chip--war', 'WARZONE ROUTE'));
+      }
+      if (isWarzone && offer.stopoverRequired) {
+        destTitle.append(' ', h('span', 'chip chip--restricted', 'STOPOVER REQ'));
+      }
       main.append(
-        h('div', 'offer__dest', dest ? dest.name : offer.toId),
+        destTitle,
         h('div', 'offer__meta',
-          `${offer.distanceKm.toLocaleString('en-US')} km · ${offer.cargo.weight} kg · ${offer.cargo.label}`),
+          `${offer.distanceKm.toLocaleString('en-US')} km · ${offer.cargo.weight} kg · ${offer.cargo.label}${metaExtra}`),
       );
       const side = h('div', 'offer__side');
       const risk = contractRisk(offer, state);
@@ -2511,16 +3087,19 @@ class Screens {
     const left = h('div', 'screen__footer-group');
     left.append(button('BACK', 'btn--ghost', onBack));
     if (onShop) left.append(button('HANGAR', 'btn--ghost', onShop));
+    if (isWarzone && onRefuel) left.append(button('REFUEL', 'btn--ghost', onRefuel));
     footer.append(left, accept);
+    const curFuelKm = Math.round((plane?.fuel ?? state.fuel ?? 0) / BURN_PER_KM);
     panel.append(
       list,
-      h('p', 'screen__hint',
-        `Current fuel range ≈ ${Math.round(fuelRangeKm(state)).toLocaleString('en-US')} km. HIGH contracts push your reserves.`),
+      h('p', 'screen__hint', isWarzone
+        ? `Tank: ${Math.round(plane?.fuel ?? state.fuel ?? 0)}/${fuelTank(state)} u (≈ ${curFuelKm.toLocaleString('en-US')} km). Refuel before takeoff if needed.`
+        : `Current fuel range ≈ ${Math.round(fuelRangeKm(state)).toLocaleString('en-US')} km. HIGH contracts push your reserves.`),
       footer,
     );
   }
 
-  showPause({ context, canShop, hasContract, onResume, onShop, onAbandon, onExport, onQuit }) {
+  showPause({ context, canShop, canRefuel, hasContract, onResume, onShop, onRefuel, onAbandon, onExport, onQuit }) {
     const { panel } = this._mount('pause');
     panel.append(
       h('p', 'eyebrow', context === 'city' ? 'ON THE GROUND' : 'FLIGHT PAUSED'),
@@ -2528,6 +3107,7 @@ class Screens {
     );
     const actions = h('div', 'screen__actions');
     actions.append(button(context === 'city' ? 'TAKE OFF' : 'RESUME', 'btn--primary', onResume));
+    if (canRefuel && onRefuel) actions.append(button('REFUEL / TERMINAL', 'btn--ghost', onRefuel));
     if (canShop) actions.append(button('HANGAR / UPGRADES', 'btn--ghost', onShop));
     if (hasContract) actions.append(button('ABANDON CONTRACT', 'btn--danger', onAbandon));
     if (onExport) actions.append(button('EXPORT SAVE', 'btn--ghost', onExport));
@@ -2579,6 +3159,7 @@ class Screens {
     );
     const rows = h('div', 'shop');
     for (const def of UPGRADES) {
+      if (def.warzoneOnly && state.modeId !== 'warzone') continue;
       const level = upgradeLevel(state, def.id);
       const cost = upgradeCost(state, def.id);
       const row = h('div', 'shop__row');
@@ -2599,6 +3180,79 @@ class Screens {
       rows.append(row);
     }
     panel.append(rows, button('BACK', 'btn--ghost btn--block', onBack));
+  }
+
+  showStopover({ city, pol, nearbyHubs, state, plane, taxPaid, hasContract, onBuyFuel, onRepair, onResupply, onShop, onDepart }) {
+    const { panel } = this._mount('stopover');
+    panel.classList.add('screen__panel--wide');
+    const tank = fuelTank(state);
+    const missingFuel = Math.max(0, tank - plane.fuel);
+    const quarterUnits = Math.min(missingFuel, tank * 0.25);
+    const quarterCost = Math.round(quarterUnits * pol.fuelPrice);
+    const fullCost = Math.round(missingFuel * pol.fuelPrice);
+    const repairCost = Math.round((100 - state.hull) * 8);
+    const maxFlares = maxFlaresFor(state);
+    const flareCost = (maxFlares - state.flares) * 120;
+
+    panel.append(
+      h('p', 'eyebrow', `${WARZONE_MODE_NAME} · STOPOVER TERMINAL`),
+      h('h2', 'screen__title', city.name),
+      h('p', 'screen__sub',
+        `${pol.name} (${pol.status}) · Landing tax $${taxPaid} · Balance $${Math.round(state.money).toLocaleString('en-US')}`),
+    );
+
+    const compare = h('div', 'fuel-compare');
+    compare.append(
+      h('div', 'fuel-compare__row', `HERE: $${pol.fuelPrice.toFixed(2)}/u · Tank ${Math.round(plane.fuel)}/${tank} u`),
+    );
+    for (const hub of nearbyHubs) {
+      const row = h('div', 'fuel-compare__row');
+      row.append(
+        h('span', '', `${hub.city.name} (${hub.distKm} km · ${hub.pol.status})`),
+        h('strong', '', `$${hub.pol.fuelPrice.toFixed(2)}/u · Tax $${hub.pol.landingTax}`),
+      );
+      compare.append(row);
+    }
+
+    const refuelRow = h('div', 'refuel-actions');
+    const b25 = button(`+25% FUEL ($${quarterCost})`, 'btn--ghost', () => onBuyFuel(quarterUnits, quarterCost));
+    if (quarterUnits < 0.5 || state.money < quarterCost) b25.disabled = true;
+    const bFull = button(`FILL TANK ($${fullCost})`, 'btn--primary', () => onBuyFuel(missingFuel, fullCost));
+    if (missingFuel < 0.5 || state.money < fullCost) bFull.disabled = true;
+    const bRep = button(state.hull >= 100 ? 'HULL 100%' : `REPAIR ($${repairCost})`, 'btn--ghost', () => onRepair(repairCost));
+    if (state.hull >= 100 || state.money < repairCost) bRep.disabled = true;
+    refuelRow.append(b25, bFull, bRep);
+
+    const actions = h('div', 'screen__actions');
+    if (state.flares < maxFlares) {
+      const bFlare = button(`FLARES +${maxFlares - state.flares} ($${flareCost})`, 'btn--ghost', () => onResupply(flareCost));
+      if (state.money < flareCost) bFlare.disabled = true;
+      actions.append(bFlare);
+    }
+    actions.append(
+      button('HANGAR / UPGRADES', 'btn--ghost', onShop),
+      button(hasContract ? 'TAKE OFF' : 'CONTRACT BOARD', 'btn--primary', onDepart),
+    );
+
+    panel.append(compare, refuelRow, actions);
+  }
+
+  showCustoms({ city, pol, contract, fine, canPay, onPay, onJettison }) {
+    const { panel } = this._mount('customs');
+    panel.append(
+      h('p', 'eyebrow', 'CUSTOMS INSPECTION'),
+      h('h2', 'screen__title screen__title--warn', `${contract.cargo.legality} CARGO FLAGGED`),
+      h('p', 'screen__sub',
+        `${city.name} (${pol.name}) customs intercepted ${contract.cargo.label}. Pay the fine to clear or jettison the cargo.`),
+    );
+    const actions = h('div', 'screen__actions');
+    const payBtn = button(`PAY FINE / BRIBE ($${fine.toLocaleString('en-US')})`, 'btn--primary', onPay);
+    if (!canPay) payBtn.disabled = true;
+    actions.append(
+      payBtn,
+      button('JETTISON CARGO (ABANDON)', 'btn--danger', onJettison),
+    );
+    panel.append(actions);
   }
 }
 
@@ -2648,6 +3302,13 @@ let board = [];
 let shopReturn = 'pause';
 let flightElapsed = 0;
 let particles = [];
+let politics = null;
+let threats = null;
+let currentAirspace = null;
+let airspaceTimer = 0;
+let threatAlert = '';
+let samLockRatio = 0;
+const taxedCountriesThisFlight = new Set();
 let cssW = 1;
 let cssH = 1;
 let dpr = 1;
@@ -2689,14 +3350,18 @@ function headingTo(from, to) {
   return Math.atan2(dx, -dy);
 }
 
-function startAt(city) {
-  plane.resetAt(city, fuelTank(state));
+function startAt(city, preserveFuel = false) {
+  const initialFuel = preserveFuel && state?.modeId === 'warzone'
+    ? (state.fuel ?? plane.fuel)
+    : (state?.modeId === 'warzone' ? (state.fuel ?? Math.round(fuelTank(state) * 0.45)) : fuelTank(state));
+  plane.resetAt(city, initialFuel);
   plane.heading = 0;
   camera.snapTo(city.x, city.y);
   camera.setZoom(ZOOM_DEFAULT, true);
   landedAt = city;
   currentCity = city;
   state.atCityId = city.id;
+  state.fuel = plane.fuel;
 }
 
 function spawnBurst(worldPos, count, color) {
@@ -2723,25 +3388,33 @@ function openTitle() {
   contract = null;
   originCity = null;
   destCity = null;
+  politics = null;
+  threats = null;
+  currentAirspace = null;
+  threatAlert = '';
   hud.setVisible(false);
   camera.setZoom(ZOOM_WORLD);
-  const saved = loadGame();
+  const classicSave = loadGame('classic');
+  const warzoneSave = loadGame('warzone');
   screens.showTitle({
-    hasSave: !!saved,
+    hasClassicSave: !!classicSave,
+    hasWarzoneSave: !!warzoneSave,
     reducedMotion: state?.settings.reducedMotion ?? false,
     muted: state?.settings.muted ?? false,
-    onNew: () => { screens.hide(); startNewGame(); },
-    onContinue: () => { screens.hide(); continueGame(saved); },
-    onExport: () => downloadSave(saved),
+    onNewClassic: () => { screens.hide(); startNewGame('classic'); },
+    onContinueClassic: () => { screens.hide(); continueGame(classicSave); },
+    onNewWarzone: () => { screens.hide(); startNewGame('warzone'); },
+    onContinueWarzone: () => { screens.hide(); continueGame(warzoneSave); },
+    onExport: () => downloadSave(warzoneSave ?? classicSave),
     onImport: () => triggerImportSave(),
     onToggleMotion: (e) => {
       e?.preventDefault?.();
-      if (!state) state = newGame();
+      if (!state) state = newGame('classic');
       state.settings.reducedMotion = !state.settings.reducedMotion;
       openTitle();
     },
     onToggleMute: () => {
-      if (!state) state = newGame();
+      if (!state) state = newGame('classic');
       state.settings.muted = !state.settings.muted;
       audio.setMuted(state.settings.muted);
       openTitle();
@@ -2755,14 +3428,30 @@ function applySettings() {
   audio.setMuted(!!state.settings.muted);
 }
 
-function startNewGame() {
+function initWarzoneWorld(safeCityId) {
+  if (state?.modeId !== 'warzone') {
+    politics = null;
+    threats = null;
+    currentAirspace = null;
+    threatAlert = '';
+    return;
+  }
+  politics = generateWorldPolitics(data.countries, data.cities, state.worldSeed, safeCityId);
+  threats = spawnWarzoneThreats(data.countries, politics, state.worldSeed);
+  currentAirspace = null;
+  airspaceTimer = 0;
+  threatAlert = '';
+}
+
+function startNewGame(modeId = 'classic') {
   audio.start();
   const settings = state?.settings ? { ...state.settings } : null;
-  state = newGame();
+  state = newGame(modeId);
   if (settings) state.settings = settings;
   applySettings();
   const pool = data.cities.filter((c) => c.capital && c.pop > 1_500_000);
   const start = pool[Math.floor(Math.random() * pool.length)] ?? data.cities[0];
+  initWarzoneWorld(start.id);
   startAt(start);
   plane.heading = headingTo(start, data.cities[1] ?? start);
   saveGame(state);
@@ -2772,13 +3461,14 @@ function startNewGame() {
 function continueGame(saved) {
   audio.start();
   const settings = state?.settings ? { ...state.settings } : null;
-  state = saved ?? newGame();
+  state = saved ?? newGame('classic');
   if (settings) state.settings = settings;
   applySettings();
   const city = state.contract
     ? cityById(state.contract.fromId) ?? cityById(state.atCityId) ?? data.cities[0]
     : cityById(state.atCityId) ?? data.cities[0];
-  startAt(city);
+  initWarzoneWorld(city.id);
+  startAt(city, true);
   if (state.contract) {
     contract = state.contract;
     originCity = cityById(contract.fromId) ?? city;
@@ -2798,15 +3488,19 @@ function openBriefing(city) {
   hud.setVisible(false);
   camera.setZoom(ZOOM_DEFAULT);
   camera.snapTo(city.x, city.y);
-  board = makeBoard(city, data.cities, state);
+  board = state.modeId === 'warzone'
+    ? makeWarzoneBoard(city, data.cities, state, data.countries, politics)
+    : makeBoard(city, data.cities, state);
   screens.showBriefing({
     city,
     offers: board,
     cities: data.cities,
+    politics,
     state,
     onAccept: (offer) => acceptContract(offer, city),
     onBack: () => openTitle(),
     onShop: () => openShop('briefing'),
+    onRefuel: () => openStopover(city, 0),
   });
 }
 
@@ -2818,8 +3512,13 @@ function acceptContract(offer, city) {
   state.atCityId = null;
   flightElapsed = 0;
   landedAt = city;
+  taxedCountriesThisFlight.clear();
+  if (state.modeId === 'warzone') {
+    state.flares = maxFlaresFor(state);
+    state.fuel = plane.fuel;
+  }
   saveGame(state);
-  plane.resetAt(city, fuelTank(state));
+  plane.resetAt(city, state.modeId === 'warzone' ? (state.fuel ?? plane.fuel) : fuelTank(state));
   plane.heading = headingTo(city, destCity);
   camera.snapTo(city.x, city.y);
   camera.setZoom(ZOOM_DEFAULT, true);
@@ -2872,9 +3571,11 @@ function openPause() {
   screens.showPause({
     context: state.atCityId ? 'city' : 'air',
     canShop: !!state.atCityId,
+    canRefuel: state.modeId === 'warzone' && !!state.atCityId,
     hasContract: !!contract,
     onResume: resumeFlight,
     onShop: openShop,
+    onRefuel: () => openStopover(currentCity, 0),
     onAbandon: () => {
       contract = null;
       state.contract = null;
@@ -2900,9 +3601,10 @@ function openShop(returnTo = 'pause') {
     state,
     onBuy: (id) => {
       if (buyUpgrade(state, id)) {
+        if (state.modeId !== 'warzone') plane.fuel = fuelTank(state);
+        state.fuel = plane.fuel;
         saveGame(state);
         audio.blip('coin');
-        plane.fuel = fuelTank(state);
         openShop(shopReturn);
       } else {
         audio.blip('fail');
@@ -2910,6 +3612,7 @@ function openShop(returnTo = 'pause') {
     },
     onBack: () => {
       if (shopReturn === 'briefing') openBriefing(currentCity);
+      else if (shopReturn === 'stopover') openStopover(currentCity, 0);
       else { mode = 'paused'; openPause(); }
     },
   });
@@ -2940,6 +3643,64 @@ function checkLanding() {
   if (nearest) onLanded(nearest);
 }
 
+function openStopover(city, taxPaid = 0) {
+  mode = 'stopover';
+  currentCity = city;
+  hud.setVisible(false);
+  const pol = politics.byCity.get(city.id);
+  const nearbyHubs = nearestFuelHubs(city, data.cities, politics, 3);
+  screens.showStopover({
+    city,
+    pol,
+    nearbyHubs,
+    state,
+    plane,
+    taxPaid,
+    hasContract: !!contract,
+    onBuyFuel: (units, cost) => {
+      if (state.money < cost) return;
+      state.money -= cost;
+      plane.fuel = Math.min(fuelTank(state), plane.fuel + units);
+      audio.blip('coin');
+      saveGame(state);
+      openStopover(city, 0);
+    },
+    onRepair: (cost) => {
+      if (state.money < cost) return;
+      state.money -= cost;
+      state.hull = 100;
+      audio.blip('coin');
+      saveGame(state);
+      openStopover(city, 0);
+    },
+    onResupply: (cost) => {
+      if (state.money < cost) return;
+      state.money -= cost;
+      state.flares = maxFlaresFor(state);
+      audio.blip('coin');
+      saveGame(state);
+      openStopover(city, 0);
+    },
+    onShop: () => openShop('stopover'),
+    onDepart: () => {
+      if (contract) resumeFlight();
+      else openBriefing(city);
+    },
+  });
+}
+
+function finishWarzoneLanding(city, fuelLeft, taxPaid) {
+  if (contract && contract.toId === city.id) {
+    deliver(city, fuelLeft);
+    return;
+  }
+  if (!contract) {
+    openBriefing(city);
+  } else {
+    openStopover(city, taxPaid);
+  }
+}
+
 function onLanded(city) {
   plane.speed = 0;
   plane.targetSpeed = 0;
@@ -2948,8 +3709,54 @@ function onLanded(city) {
   currentCity = city;
   state.atCityId = city.id;
   const fuelLeft = plane.fuel;
-  saveGame(state);
 
+  if (state.modeId === 'warzone' && politics) {
+    const pol = politics.byCity.get(city.id);
+    const taxPaid = Math.min(Math.round(state.money), pol?.landingTax ?? 0);
+    state.money = Math.max(0, state.money - taxPaid);
+    saveGame(state);
+
+    // Customs inspection for contraband or restricted cargo.
+    const leg = contract?.cargo?.legality;
+    const isRestrictedHere = leg === 'RESTRICTED' && pol && pol.status !== 'OPEN';
+    const inspectChance = leg === 'CONTRABAND'
+      ? Math.max(0.7, pol?.customsStrictness ?? 0.7)
+      : (pol?.customsStrictness ?? 0.5);
+    const caught = contract && (leg === 'CONTRABAND' || isRestrictedHere) && Math.random() < inspectChance;
+    if (caught) {
+      const fine = Math.round(contract.payout * (leg === 'CONTRABAND' ? 0.65 : 0.35));
+      mode = 'customs';
+      hud.setVisible(false);
+      audio.blip('fail');
+      screens.showCustoms({
+        city,
+        pol,
+        contract,
+        fine,
+        canPay: state.money >= fine,
+        onPay: () => {
+          state.money = Math.max(0, state.money - fine);
+          saveGame(state);
+          finishWarzoneLanding(city, fuelLeft, taxPaid);
+        },
+        onJettison: () => {
+          contract = null;
+          state.contract = null;
+          saveGame(state);
+          finishWarzoneLanding(city, fuelLeft, taxPaid);
+        },
+      });
+      return;
+    }
+
+    if (contract && leg === 'LEGAL') {
+      hud.toast('Customs cleared: LEGAL cargo', 'ok');
+    }
+    finishWarzoneLanding(city, fuelLeft, taxPaid);
+    return;
+  }
+
+  saveGame(state);
   if (contract && contract.toId === city.id) {
     deliver(city, fuelLeft);
     plane.fuel = fuelTank(state);
@@ -2978,6 +3785,7 @@ function deliver(city, fuelLeft = plane.fuel) {
   state.stats.bestStreak = Math.max(state.stats.bestStreak, state.streak);
   state.atCityId = city.id;
   state.contract = null;
+  state.fuel = plane.fuel;
   saveGame(state);
 
   contract = null;
@@ -3000,7 +3808,7 @@ function deliver(city, fuelLeft = plane.fuel) {
     contract: done,
     destCity: city,
     breakdown,
-    onNext: () => { startAt(city); openBriefing(city); },
+    onNext: () => { startAt(city, true); openBriefing(city); },
   });
 }
 
@@ -3013,6 +3821,8 @@ function failFlight(reason) {
     canRetry: state.money >= RETRY_COST,
     onRetry: () => {
       state.money = Math.max(0, state.money - RETRY_COST);
+      state.hull = 100;
+      state.flares = maxFlaresFor(state);
       plane.resetAt(originCity ?? currentCity, fuelTank(state));
       plane.heading = destCity ? headingTo(originCity ?? currentCity, destCity) : 0;
       camera.snapTo(plane.x, plane.y);
@@ -3027,6 +3837,8 @@ function failFlight(reason) {
       const hub = originCity ?? currentCity ?? data.cities[0];
       contract = null;
       state.contract = null;
+      state.hull = 100;
+      state.flares = maxFlaresFor(state);
       startAt(hub);
       saveGame(state);
       openBriefing(hub);
@@ -3036,6 +3848,131 @@ function failFlight(reason) {
 
 // ---------------------------------------------------------------- update
 
+function deployFlare() {
+  if (state?.modeId !== 'warzone' || (state.flares ?? 0) <= 0) return;
+  state.flares -= 1;
+  if (threats) {
+    for (const sam of threats.sams) sam.lockTimer = 0;
+    threats.missiles.length = 0;
+  }
+  spawnBurst(plane, 10, PALETTE.HUB);
+  audio.blip('coin');
+  hud.toast(`Flares deployed (${state.flares} left)`, 'ok');
+}
+
+function updateAirspaceAndThreats(dt) {
+  if (state?.modeId !== 'warzone' || !politics || !threats) return;
+  airspaceTimer -= dt;
+  if (airspaceTimer <= 0) {
+    airspaceTimer = 0.15;
+    const c = countryAt(plane.x, plane.y, data.countries);
+    currentAirspace = c ? (politics.byCountry.get(c.name || String(c.id)) ?? null) : null;
+    if (!landedAt && currentAirspace?.status === 'HIGH_TAX' && !taxedCountriesThisFlight.has(currentAirspace.name)) {
+      taxedCountriesThisFlight.add(currentAirspace.name);
+      const tariff = Math.min(Math.round(state.money), Math.round(currentAirspace.landingTax * 0.35));
+      if (tariff > 0) {
+        state.money -= tariff;
+        audio.blip('fail');
+        hud.toast(`OVERFLIGHT TAX: -$${tariff} (${currentAirspace.name})`, 'warn');
+      }
+    }
+  }
+
+  let alert = '';
+  let maxLock = 0;
+  const lowAlt = plane.altitude < 2500;
+  const lockThreshold = 2.5 + (state.upgrades.chaff ?? 0) * 0.6;
+
+  // SAM launchers
+  for (const sam of threats.sams) {
+    if (sam.cooldown > 0) sam.cooldown = Math.max(0, sam.cooldown - dt);
+    const dKm = plane.distanceKmTo(sam.x, sam.y);
+    const effRange = lowAlt ? sam.rangeKm * 0.65 : sam.rangeKm;
+    if (!landedAt && dKm <= effRange && sam.cooldown <= 0) {
+      sam.lockTimer += dt;
+      maxLock = Math.max(maxLock, sam.lockTimer / lockThreshold);
+      alert = 'SAM RADAR LOCK — DEPLOY FLARES [F]';
+      if (sam.lockTimer >= lockThreshold) {
+        sam.lockTimer = 0;
+        sam.cooldown = 8;
+        threats.missiles.push({
+          x: sam.x, y: sam.y,
+          heading: headingTo(sam, plane),
+          speed: 74,
+          life: 6.0,
+        });
+        audio.blip('fail');
+        hud.toast('SAM LAUNCHED!', 'warn');
+      }
+    } else {
+      sam.lockTimer = Math.max(0, sam.lockTimer - dt * 1.5);
+    }
+  }
+
+  // Missiles
+  for (let i = threats.missiles.length - 1; i >= 0; i--) {
+    const m = threats.missiles[i];
+    m.life -= dt;
+    if (m.life <= 0) { threats.missiles.splice(i, 1); continue; }
+    const desired = headingTo(m, plane);
+    m.heading = approachAngle(m.heading, desired, 1.45 * dt);
+    m.x = wrapX(m.x + Math.sin(m.heading) * m.speed * dt, WORLD_W);
+    m.y = clamp(m.y - Math.cos(m.heading) * m.speed * dt, 0, WORLD_H);
+    alert = 'MISSILE INBOUND — EVADE OR FLARE [F]';
+    if (!landedAt && plane.distanceKmTo(m.x, m.y) < 28) {
+      threats.missiles.splice(i, 1);
+      state.hull = Math.max(0, (state.hull ?? 100) - 35);
+      spawnBurst(plane, 14, PALETTE.WARNING);
+      audio.blip('fail');
+      hud.toast(`SAM HIT! Hull ${Math.round(state.hull)}%`, 'warn');
+      if (state.hull <= 0) {
+        failFlight('SHOT DOWN BY SAM');
+        return;
+      }
+    }
+  }
+
+  // Interceptors
+  for (const jet of threats.interceptors) {
+    if (jet.cooldown > 0) jet.cooldown = Math.max(0, jet.cooldown - dt);
+    const dKm = plane.distanceKmTo(jet.x, jet.y);
+    const inSameWarzone = currentAirspace?.status === 'WARZONE' && currentAirspace.name === jet.countryName;
+    if (!landedAt && inSameWarzone && dKm < 210 && jet.cooldown <= 0) {
+      jet.state = 'pursuit';
+      const desired = headingTo(jet, plane);
+      jet.heading = approachAngle(jet.heading, desired, 1.8 * dt);
+      jet.speed = 56;
+      if (!alert) alert = 'INTERCEPTOR PURSUIT — EXIT WARZONE';
+      if (dKm < 24) {
+        jet.cooldown = 6;
+        jet.state = 'patrol';
+        state.hull = Math.max(0, (state.hull ?? 100) - 30);
+        spawnBurst(plane, 12, PALETTE.WARNING);
+        audio.blip('fail');
+        hud.toast(`INTERCEPTOR HIT! Hull ${Math.round(state.hull)}%`, 'warn');
+        if (state.hull <= 0) {
+          failFlight('SHOT DOWN BY INTERCEPTOR');
+          return;
+        }
+      }
+    } else {
+      jet.state = 'patrol';
+      jet.speed = 32;
+      const homeHeading = headingTo(jet, { x: jet.homeX, y: jet.homeY });
+      const distHome = distanceKm(worldToLonLat(jet.x, jet.y), worldToLonLat(jet.homeX, jet.homeY));
+      jet.heading = distHome > 260
+        ? approachAngle(jet.heading, homeHeading, 1.2 * dt)
+        : (jet.heading + 0.35 * dt) % TAU;
+    }
+    jet.x = wrapX(jet.x + Math.sin(jet.heading) * jet.speed * dt, WORLD_W);
+    jet.y = clamp(jet.y - Math.cos(jet.heading) * jet.speed * dt, 0, WORLD_H);
+  }
+
+  threatAlert = alert;
+  samLockRatio = maxLock;
+  state.fuel = plane.fuel;
+}
+
 function updateFlight(dt) {
   plane.update(dt, input, state.upgrades, false);
   camera.follow(plane, dt);
@@ -3043,11 +3980,16 @@ function updateFlight(dt) {
 
   if (input.wasPressed('zoomIn')) camera.nudgeZoom(0.5);
   if (input.wasPressed('zoomOut')) camera.nudgeZoom(-0.5);
+  if (input.wasPressed('flare')) deployFlare();
 
   if (input.wasPressed('interact') && state.atCityId) {
-    openPause();
+    if (state.modeId === 'warzone') openStopover(currentCity, 0);
+    else openPause();
     return;
   }
+
+  updateAirspaceAndThreats(dt);
+  if (mode !== 'flight') return;
 
   if (plane.fuel <= 0.01 && !landedAt) {
     failFlight('OUT OF FUEL');
@@ -3107,6 +4049,9 @@ function render() {
     contract,
     originCity,
     destCity,
+    politics,
+    threats,
+    samLockRatio,
     particles,
     time: performance.now(),
     reducedMotion: state?.settings.reducedMotion ?? false,
@@ -3115,6 +4060,8 @@ function render() {
   if (hud && state) {
     hud.update({
       state, plane, contract, destCity, originCity, camera, cities: data.cities,
+      countries: data.countries, politics, threats,
+      airspace: currentAirspace, threatAlert,
     });
   }
 }
@@ -3144,6 +4091,8 @@ function releaseTouchAxes() {
 function syncTouchVisibility() {
   if (!touchEl) return;
   const show = mode === 'flight';
+  const flareBtn = touchEl.querySelector('[data-action="flare"]');
+  if (flareBtn) flareBtn.hidden = state?.modeId !== 'warzone';
   if (show === touchVisible) return;
   touchVisible = show;
   touchEl.hidden = !show;

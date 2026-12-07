@@ -291,3 +291,29 @@ Honest limits, so the next engineer does not have to rediscover them:
 
 The game is small enough to read in an afternoon and covered enough to change
 without fear. That was the point.
+
+---
+
+## 11. Warzone Courier systems (`courier-earth-solo`)
+
+`courier-earth-solo/index.html` extends the single-file edition with **Classic**
+(`courier-earth:v1`) vs **Warzone Courier** (`courier-earth:warzone:v1`) mode
+isolation and JSON save export/import:
+
+- **Geopolitics & Point-in-Polygon (`countryAt`, `generateWorldPolitics`)**:
+  Uses the embedded 177-country Natural Earth rings (with `bbox` fast-reject and
+  dateline wrapping) to assign each country `OPEN`, `HIGH_TAX`, or `WARZONE`
+  status, `fuelPrice` (`$/u`), `landingTax`, and `customsStrictness`.
+- **Threats & Countermeasures (`spawnWarzoneThreats`, `updateAirspaceAndThreats`)**:
+  Spawns SAM radar sites (`280 km` range, reduced by 35% below `2,500 m` altitude)
+  and patrolling interceptors inside `WARZONE` countries. Entering a SAM ring
+  builds radar lock (rendered as a shrinking reticle around the aircraft) before
+  launching a tracking missile; `F` / touch `FLARE` deploys countermeasures.
+- **Minimap & HUD**: `HUD.drawMinimap` renders warzone/high-tax country tints,
+  SAM sites, and pursuing interceptors; the HUD adds an airspace status pill,
+  hull/flare readout, threat banner, and cargo legality on the contract card.
+- **Fuel Economics & Customs (`showStopover`, `showCustoms`)**: Fuel persists
+  across deliveries and upgrades (starting at 45% tank). Landing in Warzone
+  Courier deducts landing tax, runs customs inspections on `CONTRABAND` or
+  locally `RESTRICTED` cargo, and opens a stopover terminal comparing local fuel
+  prices against the 3 nearest cities.
