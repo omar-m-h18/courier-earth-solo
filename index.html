@@ -2889,12 +2889,14 @@ class Renderer3D {
       for (const ring of rings) {
         const pts = ring.points;
         if (!pts.length) continue;
+        let prevPx = 0;
         for (let i = 0; i < pts.length; i++) {
           const { lon, lat } = worldToLonLat(pts[i][0], pts[i][1]);
           const px = ((lon + 180) / 360) * W;
           const py = ((90 - lat) / 180) * H;
-          if (i === 0) ctx.moveTo(px, py);
+          if (i === 0 || Math.abs(px - prevPx) > W * 0.5) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
+          prevPx = px;
         }
         ctx.closePath();
       }
@@ -3025,7 +3027,12 @@ class Renderer3D {
     const routeId = contract ? `${contract.id}:${originCity?.id}:${destCity?.id}` : null;
     if (routeId !== this._lastRouteId) {
       this._lastRouteId = routeId;
-      if (this.routeLine) { this.scene.remove(this.routeLine); this.routeLine.geometry.dispose(); this.routeLine = null; }
+      if (this.routeLine) {
+        this.scene.remove(this.routeLine);
+        this.routeLine.geometry.dispose();
+        this.routeLine.material.dispose();
+        this.routeLine = null;
+      }
       if (contract && originCity && destCity) {
         const pts = [];
         const dLon = ((destCity.lon - originCity.lon + 540) % 360) - 180;
@@ -3084,19 +3091,10 @@ class Renderer3D {
         this.planeGroup, plane.x, plane.y, plane.altitude, plane.heading, plane.bank, (plane.throttle - 0.3) * 0.14,
       );
       const { lon, lat } = worldToLonLat(plane.x, plane.y);
+      const { north } = tangentBasis(lon, lat);
       const sPos = lonLatToVec3(lon, lat, GLOBE_R + 0.5);
       this.shadowMesh.position.copy(sPos);
       this.shadowMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), up);
-
-      if (frame.samLockRatio > 0) {
-        this.lockRingMesh.visible = true;
-        this.lockRingMesh.position.copy(pos);
-        this.lockRingMesh.quaternion.copy(this.cam3d.quaternion);
-        const sc = 1.6 - clamp(frame.samLockRatio, 0, 1) * 1.1;
-        this.lockRingMesh.scale.setScalar(sc);
-      } else {
-        this.lockRingMesh.visible = false;
-      }
 
       const overview = frame.mapOverview || camera.z < 0.2;
       const desiredCam = overview
@@ -3109,8 +3107,18 @@ class Renderer3D {
       this._camPos.lerp(desiredCam, 0.14);
       this._camLook.lerp(desiredLook, 0.16);
       this.cam3d.position.copy(this._camPos);
-      this.cam3d.up.copy(up);
+      this.cam3d.up.copy(overview ? north : up);
       this.cam3d.lookAt(this._camLook);
+
+      if (frame.samLockRatio > 0) {
+        this.lockRingMesh.visible = true;
+        this.lockRingMesh.position.copy(pos);
+        this.lockRingMesh.quaternion.copy(this.cam3d.quaternion);
+        const sc = 1.6 - clamp(frame.samLockRatio, 0, 1) * 1.1;
+        this.lockRingMesh.scale.setScalar(sc);
+      } else {
+        this.lockRingMesh.visible = false;
+      }
     } else {
       const a = time * 0.00009;
       this.cam3d.position.set(Math.cos(a) * GLOBE_R * 2.55, GLOBE_R * 0.65, Math.sin(a) * GLOBE_R * 2.55);
@@ -3781,7 +3789,7 @@ const touchEl = document.getElementById('touch');
 const input = new Input().attach();
 const camera = new Camera();
 const plane = new Plane();
-const renderer = new Renderer3D(canvas);
+let renderer = null;
 const audio = new AudioEngine();
 
 let data = null;
@@ -3819,7 +3827,7 @@ function resize() {
   dpr = clamp(window.devicePixelRatio || 1, 1, 2);
   cssW = window.innerWidth;
   cssH = window.innerHeight;
-  renderer.resize(cssW, cssH, dpr);
+  renderer?.resize(cssW, cssH, dpr);
   camera.setViewport(cssW, cssH);
   canvas.style.width = `${cssW}px`;
   canvas.style.height = `${cssH}px`;
@@ -4635,7 +4643,7 @@ function update(dt) {
 
 function render() {
   syncTouchVisibility();
-  if (!data) return;
+  if (!data || !renderer) return;
   renderer.draw({
     camera,
     plane,
@@ -4759,6 +4767,11 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 async function boot() {
   try {
+    if (typeof THREE === 'undefined') {
+      throw new Error('3D mode requires internet to load Three.js CDN.');
+    }
+    renderer = new Renderer3D(canvas);
+    renderer.resize(cssW, cssH, dpr);
     data = await loadGeoData((progress, message) => {
       bootFill.style.width = `${Math.round(progress * 100)}%`;
       if (message) bootStatus.textContent = message;
