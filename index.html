@@ -3053,9 +3053,9 @@ class Screens {
 
   showTitle({
     hasClassicSave, hasWarzoneSave,
-    onNewClassic, onContinueClassic,
-    onNewWarzone, onContinueWarzone,
-    onTutorial, onExport, onImport, onToggleMotion, onToggleMute, reducedMotion, muted,
+    onNewClassic, onContinueClassic, onTutorialClassic,
+    onNewWarzone, onContinueWarzone, onTutorialWarzone,
+    onExport, onImport, onToggleMotion, onToggleMute, reducedMotion, muted,
   }) {
     const { panel } = this._mount('title');
     panel.classList.add('screen__panel--bare');
@@ -3067,23 +3067,29 @@ class Screens {
     const grid = h('div', 'mode-grid');
 
     const classicCard = h('div', 'mode-card');
+    const classicTitle = h('div', 'mode-card__title', 'CLASSIC ');
+    classicTitle.append(h('span', 'chip chip--legal', 'START HERE'));
     classicCard.append(
-      h('div', 'mode-card__title', 'CLASSIC'),
+      classicTitle,
       h('div', 'mode-card__desc', 'Open skies, free refueling at every city, pure global cargo flight.'),
     );
     const classicBtns = h('div', 'mode-card__actions');
     classicBtns.append(button('NEW FLIGHT', 'btn--primary', onNewClassic));
     if (hasClassicSave) classicBtns.append(button('CONTINUE', 'btn--ghost', onContinueClassic));
+    if (onTutorialClassic) classicBtns.append(button('TUTORIAL', 'btn--small', onTutorialClassic));
     classicCard.append(classicBtns);
 
     const warCard = h('div', 'mode-card mode-card--warzone');
+    const warTitle = h('div', 'mode-card__title', `${WARZONE_MODE_NAME} `);
+    warTitle.append(h('span', 'chip chip--war', 'TACTICAL'));
     warCard.append(
-      h('div', 'mode-card__title', WARZONE_MODE_NAME),
-      h('div', 'mode-card__desc', 'SAMs & interceptors in warzones, landing taxes, fuel price shopping & contraband checks.'),
+      warTitle,
+      h('div', 'mode-card__desc', 'SAMs & interceptors in warzones, taxes, fuel price shopping & contraband checks.'),
     );
     const warBtns = h('div', 'mode-card__actions');
     warBtns.append(button('NEW FLIGHT', 'btn--primary', onNewWarzone));
     if (hasWarzoneSave) warBtns.append(button('CONTINUE', 'btn--ghost', onContinueWarzone));
+    if (onTutorialWarzone) warBtns.append(button('TUTORIAL', 'btn--small', onTutorialWarzone));
     warCard.append(warBtns);
 
     grid.append(classicCard, warCard);
@@ -3093,11 +3099,10 @@ class Screens {
       button(reducedMotion ? 'REDUCED MOTION: ON' : 'REDUCED MOTION: OFF', 'btn--small', onToggleMotion),
       button(muted ? 'SOUND: OFF' : 'SOUND: ON', 'btn--small', onToggleMute),
     );
-    if (onTutorial) opts.append(button('TUTORIAL', 'btn--small', onTutorial));
     if ((hasClassicSave || hasWarzoneSave) && onExport) opts.append(button('EXPORT SAVE', 'btn--small', onExport));
     if (onImport) opts.append(button('IMPORT SAVE', 'btn--small', onImport));
     const help = h('p', 'title__help',
-      'Fly with W/S · turn with A/D · F for flares · Space to brake · E to deliver.');
+      'Fly with W/S · turn with A/D · M for map · F for flares · Space to brake · Esc for menu.');
     panel.append(grid, opts, help);
   }
 
@@ -3107,7 +3112,7 @@ class Screens {
     const isWarzone = state.modeId === 'warzone';
     const cityPol = isWarzone && politics ? politics.byCity.get(city.id) : null;
     panel.append(
-      h('p', 'eyebrow', isWarzone ? `${WARZONE_MODE_NAME} · BRIEFING` : 'FLIGHT BRIEFING'),
+      h('p', 'eyebrow', isWarzone ? `${WARZONE_MODE_NAME} · BRIEFING` : 'CLASSIC · FLIGHT BRIEFING'),
       h('h2', 'screen__title', city.name),
       h('p', 'screen__sub', isWarzone && cityPol
         ? `${city.country} · Fuel $${cityPol.fuelPrice.toFixed(2)}/u · Tax $${cityPol.landingTax} · verify legality & route`
@@ -3182,7 +3187,7 @@ class Screens {
     );
   }
 
-  showPause({ context, canShop, canRefuel, hasContract, onResume, onShop, onRefuel, onAbandon, onExport, onQuit }) {
+  showPause({ context, canShop, canRefuel, hasContract, onResume, onShop, onRefuel, onTutorial, onAbandon, onExport, onQuit }) {
     const { panel } = this._mount('pause');
     panel.append(
       h('p', 'eyebrow', context === 'city' ? 'ON THE GROUND' : 'FLIGHT PAUSED'),
@@ -3192,6 +3197,7 @@ class Screens {
     actions.append(button(context === 'city' ? 'TAKE OFF' : 'RESUME', 'btn--primary', onResume));
     if (canRefuel && onRefuel) actions.append(button('REFUEL / TERMINAL', 'btn--ghost', onRefuel));
     if (canShop) actions.append(button('HANGAR / UPGRADES', 'btn--ghost', onShop));
+    if (onTutorial) actions.append(button('REPLAY TUTORIAL', 'btn--ghost', onTutorial));
     if (hasContract) actions.append(button('ABANDON CONTRACT', 'btn--danger', onAbandon));
     if (onExport) actions.append(button('EXPORT SAVE', 'btn--ghost', onExport));
     actions.append(button('QUIT TO TITLE', 'btn--ghost', onQuit));
@@ -3470,15 +3476,20 @@ let tutorialStep = 0; // 0 = inactive, 1..6 = active steps
 let tutorialTimer = 0;
 let lastTutorialMode = '';
 
-function isTutorialDone() {
-  try { return localStorage.getItem(TUTORIAL_KEY) === '1'; } catch { return false; }
+function tutorialKeyFor(modeId = state?.modeId ?? 'classic') {
+  return `${TUTORIAL_KEY}:${modeId === 'warzone' ? 'warzone' : 'classic'}`;
+}
+
+function isTutorialDone(modeId = state?.modeId ?? 'classic') {
+  try { return localStorage.getItem(tutorialKeyFor(modeId)) === '1'; } catch { return false; }
 }
 
 function markTutorialDone() {
+  const m = state?.modeId ?? 'classic';
   tutorialStep = 0;
   tutorialTimer = 0;
   if (tutorialEl) tutorialEl.hidden = true;
-  try { localStorage.setItem(TUTORIAL_KEY, '1'); } catch { /* ignore */ }
+  try { localStorage.setItem(tutorialKeyFor(m), '1'); } catch { /* ignore */ }
 }
 
 function setTutorialStep(step) {
@@ -3495,19 +3506,28 @@ function renderTutorial() {
     tutorialEl.hidden = true;
     return;
   }
-  const steps = {
+  const isWarzone = state?.modeId === 'warzone';
+  const totalSteps = isWarzone ? 6 : 5;
+  const steps = isWarzone ? {
     1: 'PICK A CONTRACT — Click any offer (or press 1/2/3). Watch LEGAL/CONTRABAND & fuel prices.',
     2: 'TAKEOFF & STEER — Hold W (or ▲) to climb & accelerate. Steer A/D toward BRG.',
     3: 'SCOUT THE MAP — Press M (or tap MAP) to zoom out and spot red Warzones & High-Tax nations.',
     4: 'FLARES & STEALTH — Fly under 2,500 m to shrink SAM radar. Press F (or FLARE) to test a decoy!',
     5: 'APPROACH & LAND — Near your target, hold SPACE (or BRAKE) to drop under 120 km/h & 600 m.',
     6: 'CLEARED! — Compare fuel prices at Stopovers and upgrade in the Hangar. Safe skies!',
+  } : {
+    1: 'PICK A CONTRACT — Click any offer (or press 1/2/3). Distance & weight set your payout.',
+    2: 'TAKEOFF & STEER — Hold W (or ▲) to climb & accelerate. Steer A/D toward BRG.',
+    3: 'SCOUT THE MAP — Press M (or tap MAP) to zoom out and see your full route.',
+    4: 'APPROACH & LAND — Near your target, hold SPACE (or BRAKE) to drop under 120 km/h & 600 m.',
+    5: 'CLEARED! — Fuel resets for free in Classic! Spend earnings in the Hangar to upgrade.',
   };
+  const displayStep = !isWarzone && tutorialStep >= 5 ? tutorialStep - 1 : tutorialStep;
   tutorialEl.hidden = false;
   tutorialEl.classList.toggle('is-flight', mode === 'flight');
   tutorialEl.innerHTML = '';
-  const badge = el('span', 'tutorial__badge', `${tutorialStep}/6`);
-  const text = el('span', 'tutorial__text', steps[tutorialStep] ?? '');
+  const badge = el('span', 'tutorial__badge', `${displayStep}/${totalSteps}`);
+  const text = el('span', 'tutorial__text', steps[displayStep] ?? '');
   const skip = el('button', 'tutorial__skip', 'SKIP');
   skip.type = 'button';
   skip.addEventListener('click', () => markTutorialDone());
@@ -3520,8 +3540,6 @@ function updateTutorial(dt) {
   if (tutorialStep === 2 && mode === 'flight' && plane.kmh >= 180) {
     tutorialTimer += dt;
     if (tutorialTimer >= 0.9) setTutorialStep(3);
-  } else if (tutorialStep === 4 && state?.modeId !== 'warzone') {
-    setTutorialStep(5);
   } else if (tutorialStep === 6) {
     tutorialTimer += dt;
     if (tutorialTimer >= 4.5) markTutorialDone();
@@ -3552,10 +3570,15 @@ function openTitle() {
     muted: state?.settings.muted ?? false,
     onNewClassic: () => { screens.hide(); startNewGame('classic'); },
     onContinueClassic: () => { screens.hide(); continueGame(classicSave); },
+    onTutorialClassic: () => {
+      try { localStorage.removeItem(tutorialKeyFor('classic')); } catch { /* ignore */ }
+      screens.hide();
+      startNewGame('classic', true);
+    },
     onNewWarzone: () => { screens.hide(); startNewGame('warzone'); },
     onContinueWarzone: () => { screens.hide(); continueGame(warzoneSave); },
-    onTutorial: () => {
-      try { localStorage.removeItem(TUTORIAL_KEY); } catch { /* ignore */ }
+    onTutorialWarzone: () => {
+      try { localStorage.removeItem(tutorialKeyFor('warzone')); } catch { /* ignore */ }
       screens.hide();
       startNewGame('warzone', true);
     },
@@ -3610,7 +3633,7 @@ function startNewGame(modeId = 'classic', forceTutorial = false) {
   plane.heading = headingTo(start, data.cities[1] ?? start);
   saveGame(state);
   openBriefing(start);
-  if (forceTutorial || !isTutorialDone()) setTutorialStep(1);
+  if (forceTutorial || !isTutorialDone(modeId)) setTutorialStep(1);
 }
 
 function continueGame(saved) {
@@ -3735,6 +3758,10 @@ function openPause() {
     onResume: resumeFlight,
     onShop: openShop,
     onRefuel: () => openStopover(currentCity, 0),
+    onTutorial: () => {
+      setTutorialStep(contract ? 2 : 1);
+      resumeFlight();
+    },
     onAbandon: () => {
       contract = null;
       state.contract = null;
@@ -4150,7 +4177,7 @@ function toggleMapOverview() {
   mapOverview = !mapOverview;
   camera.setZoom(mapOverview ? ZOOM_WORLD : ZOOM_DEFAULT);
   if (hud?.mapButton) hud.mapButton.textContent = mapOverview ? 'ZOOM' : 'MAP';
-  if (tutorialStep === 3) setTutorialStep(4);
+  if (tutorialStep === 3) setTutorialStep(state?.modeId === 'warzone' ? 4 : 5);
 }
 
 function updateFlight(dt) {
